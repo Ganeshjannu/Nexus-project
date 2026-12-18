@@ -77,29 +77,34 @@ function Overview() {
 
 
 const initialScope = [
-  { id: 1, name: "Customer account and authentication", type: "In scope", phase: "Product design" },
-  { id: 2, name: "Product catalogue and search", type: "In scope", phase: "Development" },
-  { id: 3, name: "Cart and checkout experience", type: "In scope", phase: "Development" },
-  { id: 4, name: "Payment gateway integration", type: "In scope", phase: "Development" },
-  { id: 5, name: "Native mobile applications", type: "Out of scope", phase: "Unassigned" },
+  { id: 1, name: "Customer registration", type: "In scope", phase: "Discovery" },
+  { id: 2, name: "Customer authentication", type: "In scope", phase: "Development" },
+  { id: 3, name: "Service request submission", type: "In scope", phase: "Development" },
+  { id: 4, name: "Service request tracking", type: "In scope", phase: "Testing" },
+  { id: 5, name: "Customer profile management", type: "In scope", phase: "UX Design" },
+  { id: 6, name: "Mobile application", type: "Out of scope", phase: "Unassigned" },
+  { id: 7, name: "AI-powered support chatbot", type: "Out of scope", phase: "Unassigned" },
 ];
 const initialPlanPhases = [
-  { id: 1, name: "Discovery & planning", start: "2026-02-12", end: "2026-03-20", owner: "Olivia Rhye", depends: "None" },
-  { id: 2, name: "Product design", start: "2026-03-21", end: "2026-05-31", owner: "Phoenix Baker", depends: "Discovery & planning" },
-  { id: 3, name: "Development", start: "2026-06-01", end: "2026-08-14", owner: "Lana Steiner", depends: "Product design" },
-  { id: 4, name: "Testing & launch", start: "2026-08-15", end: "2026-09-30", owner: "Demi Wilkinson", depends: "Development" },
+  { id: 1, name: "Discovery", start: "2027-01-04", end: "2027-01-31", owner: "Sarah Johnson", depends: "None" },
+  { id: 2, name: "UX Design", start: "2027-02-01", end: "2027-02-28", owner: "Emily Davis", depends: "Discovery" },
+  { id: 3, name: "Development", start: "2027-03-01", end: "2027-05-15", owner: "Michael Chen", depends: "UX Design" },
+  { id: 4, name: "Testing", start: "2027-05-16", end: "2027-06-20", owner: "James Wilson", depends: "Development" },
+  { id: 5, name: "Deployment", start: "2027-06-21", end: "2027-06-30", owner: "Sarah Johnson", depends: "Testing" },
 ];
 const initialDeliverables = [
-  { id: 1, name: "Approved product requirements", phase: "Discovery & planning", due: "2026-03-18", status: "Accepted" },
-  { id: 2, name: "High-fidelity UI designs", phase: "Product design", due: "2026-05-22", status: "Accepted" },
-  { id: 3, name: "Working e-commerce application", phase: "Development", due: "2026-08-14", status: "In progress" },
-  { id: 4, name: "Production-ready release", phase: "Testing & launch", due: "2026-09-30", status: "Not started" },
+  { id: 1, name: "Requirements Specification", phase: "Discovery", due: "2027-01-31", status: "Accepted" },
+  { id: 2, name: "Approved UX Prototype", phase: "UX Design", due: "2027-02-28", status: "Accepted" },
+  { id: 3, name: "Customer Self-Service Portal", phase: "Development", due: "2027-05-15", status: "In progress" },
+  { id: 4, name: "UAT Sign-off", phase: "Testing", due: "2027-06-20", status: "Not started" },
+  { id: 5, name: "Production Release & Handover", phase: "Deployment", due: "2027-06-30", status: "Not started" },
 ];
 const initialPlanMilestones = [
-  { id: 1, name: "Requirements sign-off", phase: "Discovery & planning", date: "2026-03-18", visibility: "Both", deliverable: "Approved product requirements" },
-  { id: 2, name: "Design approval", phase: "Product design", date: "2026-05-22", visibility: "External", deliverable: "High-fidelity UI designs" },
-  { id: 3, name: "Development complete", phase: "Development", date: "2026-08-14", visibility: "Internal", deliverable: "Working e-commerce application" },
-  { id: 4, name: "Production launch", phase: "Testing & launch", date: "2026-09-30", visibility: "Both", deliverable: "Production-ready release" },
+  { id: 1, name: "Requirements Approved", phase: "Discovery", date: "2027-01-31", visibility: "Internal", deliverable: "Requirements Specification" },
+  { id: 2, name: "UX Design Sign-off", phase: "UX Design", date: "2027-02-28", visibility: "Both", deliverable: "Approved UX Prototype" },
+  { id: 3, name: "Development Complete", phase: "Development", date: "2027-05-15", visibility: "Internal", deliverable: "Customer Self-Service Portal" },
+  { id: 4, name: "Client UAT Approval", phase: "Testing", date: "2027-06-20", visibility: "External", deliverable: "UAT Sign-off" },
+  { id: 5, name: "Production Launch", phase: "Deployment", date: "2027-06-30", visibility: "Both", deliverable: "Production Release & Handover" },
 ];
 
 function PlanWorkspace() {
