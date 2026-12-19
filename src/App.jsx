@@ -448,16 +448,45 @@ function PlaceholderTab({ tab }) {
 
 
 function HomeDashboard({projects,onOpen,onDirectory,onCreate}) {
+  const readProjectData=(project,key)=>{
+    try {
+      const value=JSON.parse(localStorage.getItem(`nexus.project.${project.code}.${key}`)||"[]");
+      return Array.isArray(value)?value:[];
+    } catch { return []; }
+  };
+  const activeProjects=projects.filter(p=>["Active","In Progress"].includes(p.status));
+  const plannedProjects=projects.filter(p=>["Planning","Not Started"].includes(p.status));
+  const completedProjects=projects.filter(p=>p.status==="Completed");
+  const upcoming=projects.flatMap(project=>readProjectData(project,"milestones")
+    .filter(m=>m.date&&m.status!=="Completed")
+    .map(m=>({...m,projectName:project.name,projectCode:project.code})))
+    .sort((a,b)=>String(a.date).localeCompare(String(b.date))).slice(0,5);
+  const recentProjects=[...projects].sort((a,b)=>(b.updated||0)-(a.updated||0)).slice(0,5);
   return <div className="entry-page">
-    <div className="entry-heading"><div><div className="eyebrow">WORKSPACE HOME</div><h1>Good morning, Olivia</h1><p>Here’s your personal view of work across the organization.</p></div><button className="button primary" onClick={onCreate}><Plus size={15}/> Create project</button></div>
-    <div className="entry-kpis"><div><span>My open tasks</span><strong>12</strong><small>4 due this week</small></div><div><span>Active projects</span><strong>{projects.length}</strong><small>Across your workspace</small></div><div><span>Upcoming deadlines</span><strong>5</strong><small>Next 7 days</small></div><div><span>Workload</span><strong>82%</strong><small>Near planned capacity</small></div></div>
-    <div className="entry-grid"><section className="entry-panel"><div className="entry-panel-head"><div><h2>My tasks</h2><p>Work assigned to you across projects</p></div><button className="text-button" onClick={onDirectory}>View projects <ArrowUpRight size={14}/></button></div><div className="personal-task"><span className="task-check"/><div><strong>Review checkout acceptance criteria</strong><small>E-commerce Platform · Today</small></div><Badge tone="orange">High</Badge></div><div className="personal-task"><span className="task-check"/><div><strong>Approve updated onboarding flow</strong><small>Customer Portal · Tomorrow</small></div><Badge tone="blue">Medium</Badge></div><div className="personal-task"><span className="task-check"/><div><strong>Share sprint retrospective notes</strong><small>Mobile App · Dec 22</small></div><Badge tone="gray">Low</Badge></div></section>
-    <section className="entry-panel"><div className="entry-panel-head"><div><h2>Upcoming deadlines</h2><p>Milestones and due dates to watch</p></div><CalendarClock size={17}/></div><div className="deadline-row"><div className="deadline-date"><b>20</b><small>DEC</small></div><div><strong>Design review</strong><small>E-commerce Platform</small></div><Badge tone="orange">Tomorrow</Badge></div><div className="deadline-row"><div className="deadline-date"><b>23</b><small>DEC</small></div><div><strong>API integration complete</strong><small>Customer Portal</small></div><Badge tone="gray">4 days</Badge></div><div className="deadline-row"><div className="deadline-date"><b>27</b><small>DEC</small></div><div><strong>Release readiness</strong><small>Mobile App</small></div><Badge tone="gray">8 days</Badge></div></section>
-    <section className="entry-panel"><div className="entry-panel-head"><div><h2>Recently accessed</h2><p>Pick up where you left off</p></div><button className="text-button" onClick={onDirectory}>All projects <ArrowUpRight size={14}/></button></div>{projects.slice(0,3).map(p=><button className="recent-project" key={p.code} onClick={()=>onOpen(p)}><span className="project-avatar small-project-avatar">{p.name.slice(0,2).toUpperCase()}</span><span><strong>{p.name}</strong><small>{p.code} · {p.owner}</small></span><Badge tone={p.status==="Active"?"green":"gray"}>{p.status}</Badge></button>)}</section>
-    <section className="entry-panel"><div className="entry-panel-head"><div><h2>Workload summary</h2><p>Team allocation this week</p></div><Users size={17}/></div><div className="load-summary"><div><span>Olivia Rhye</span><strong>82%</strong></div><Progress value={82}/><div><span>Phoenix Baker</span><strong>74%</strong></div><Progress value={74}/><div><span>Lana Steiner</span><strong>96%</strong></div><Progress value={96} color="orange"/><div><span>Demi Wilkinson</span><strong>61%</strong></div><Progress value={61} color="green"/></div></section></div>
-    <section className="entry-panel activity-entry"><div className="entry-panel-head"><div><h2>Recent activity</h2><p>Latest updates across your workspace</p></div></div><div className="activity-item"><Avatar initials="LB" color="peach"/><div><strong>Lana Steiner</strong> completed <b>API integration</b><span> E-commerce Platform · 24 minutes ago</span></div></div><div className="activity-item"><Avatar initials="PB" color="mint"/><div><strong>Phoenix Baker</strong> added a comment to <b>Design review</b><span> Customer Portal · 1 hour ago</span></div></div></section>
+    <div className="entry-heading"><div><div className="eyebrow">WORKSPACE HOME</div><h1>Workspace overview</h1><p>A current summary based on saved project records.</p></div><button className="button primary" onClick={onCreate}><Plus size={15}/> Create project</button></div>
+    <div className="entry-kpis">
+      <div><span>Total projects</span><strong>{projects.length}</strong><small>Saved in this workspace</small></div>
+      <div><span>Active projects</span><strong>{activeProjects.length}</strong><small>Currently in execution</small></div>
+      <div><span>Planning projects</span><strong>{plannedProjects.length}</strong><small>Not yet in execution</small></div>
+      <div><span>Completed projects</span><strong>{completedProjects.length}</strong><small>Marked completed</small></div>
+    </div>
+    <div className="entry-grid">
+      <section className="entry-panel"><div className="entry-panel-head"><div><h2>Recently updated projects</h2><p>Open a project to continue working.</p></div><button className="text-button" onClick={onDirectory}>All projects <ArrowUpRight size={14}/></button></div>
+        {recentProjects.length?recentProjects.map(p=><button className="recent-project" key={p.code} onClick={()=>onOpen(p)}><span className="project-avatar small-project-avatar">{p.name.slice(0,2).toUpperCase()}</span><span><strong>{p.name}</strong><small>{p.code} · {p.owner||"No owner assigned"}</small></span><Badge tone={p.status==="Active"?"green":p.status==="On Hold"?"orange":"gray"}>{p.status}</Badge></button>):<div className="directory-empty"><FolderKanban size={24}/><strong>No projects yet</strong><span>Create a project to get started.</span><button className="button primary" onClick={onCreate}>Create project</button></div>}
+      </section>
+      <section className="entry-panel"><div className="entry-panel-head"><div><h2>Upcoming milestones</h2><p>Dates recorded in project plans.</p></div><CalendarClock size={17}/></div>
+        {upcoming.length?upcoming.map((m,i)=><div className="deadline-row" key={m.id||i}><div className="deadline-date"><CalendarDays size={15}/></div><div><strong>{m.name||m.title||"Milestone"}</strong><small>{m.projectName} · {m.date}</small></div><Badge tone="blue">{m.status||"Planned"}</Badge></div>):<div className="directory-empty"><CalendarClock size={22}/><strong>No upcoming milestones</strong><span>Milestones will appear here when added to project plans.</span></div>}
+      </section>
+      <section className="entry-panel"><div className="entry-panel-head"><div><h2>Project portfolio</h2><p>Current distribution by status.</p></div><FolderKanban size={17}/></div>
+        {[["Active",activeProjects.length],["Planning / Not started",plannedProjects.length],["Completed",completedProjects.length],["On hold",projects.filter(p=>p.status==="On Hold").length]].map(([label,count])=><div className="load-summary" key={label}><div><span>{label}</span><strong>{count}</strong></div><Progress value={projects.length?count/projects.length*100:0}/></div>)}
+      </section>
+      <section className="entry-panel"><div className="entry-panel-head"><div><h2>Project setup</h2><p>Continue planning where information is available.</p></div><Users size={17}/></div>
+        {projects.slice(0,4).map(p=>{const team=readProjectData(p,"team");const phases=readProjectData(p,"phases");const work=readProjectData(p,"work");return <div className="personal-task" key={p.code}><span className="task-check"/><div><strong>{p.name}</strong><small>{team.length} team members · {phases.length} phases · {work.length} work items</small></div><Badge tone={team.length&&phases.length?"green":"gray"}>{team.length&&phases.length?"Setup started":"Setup pending"}</Badge></div>;})}
+      </section>
+    </div>
   </div>;
 }
+
 function ProjectDirectory({projects,onDetails,onCreate}) {
   const [mode,setMode]=useState("Grid");
   const [search,setSearch]=useState("");
