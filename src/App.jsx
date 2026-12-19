@@ -157,7 +157,15 @@ function PlanWorkspace({ scope, setScope, phaseList, setPhaseList, deliverables,
   };
   const removeItem = (kind, id) => {
     if (kind === "scope") setScope(scope.filter(x=>x.id!==id));
-    if (kind === "phase") setPhaseList(phaseList.filter(x=>x.id!==id));
+    if (kind === "phase") {
+      const removed = phaseList.find(x=>x.id===id);
+      setPhaseList(phaseList.filter(x=>x.id!==id));
+      if (removed) {
+        setScope(scope.map(x=>x.phase===removed.name?{...x,phase:"Unassigned"}:x));
+        setDeliverables(deliverables.map(x=>String(x.phaseId)===String(id)||x.phase===removed.name?{...x,phaseId:"",phase:"Unassigned"}:x));
+        setPlanMilestones(planMilestones.map(x=>String(x.phaseId)===String(id)||x.phase===removed.name?{...x,phaseId:"",phase:"Unassigned"}:x));
+      }
+    }
     if (kind === "deliverable") setDeliverables(deliverables.filter(x=>x.id!==id));
     if (kind === "milestone") setPlanMilestones(planMilestones.filter(x=>x.id!==id));
   };
