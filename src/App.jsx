@@ -402,7 +402,7 @@ function AuthScreen({ onAuthenticated }) {
     try{
       if(!supabase) throw new Error("Supabase is not configured. Add the Vercel environment variables and redeploy.");
       if(mode==="signup"){
-        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{display_name:name.trim()}}});
+        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{display_name:name.trim(),workspace_name:workspaceName.trim()}}});
         if(error) throw error;
         if(data.session){await onAuthenticated(data.session.user,workspaceName.trim()||"My Workspace");}
         else setNotice("Check your email to confirm your account. Once confirmed, return here and sign in.");
