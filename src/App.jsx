@@ -403,7 +403,7 @@ function AuthScreen({ onAuthenticated }) {
     try{
       if(!supabase) throw new Error("Supabase is not configured. Add the Vercel environment variables and redeploy.");
       if(mode==="signup"){
-        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{display_name:name.trim(),workspace_name:workspaceName.trim()}}});
+        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{display_name:name.trim(),workspace_name:workspaceName.trim()},emailRedirectTo:window.location.origin}});
         if(error) throw error;
         if(data.session){await onAuthenticated(data.session.user,workspaceName.trim()||"My Workspace");}
         else setNotice("Check your email to confirm your account. Once confirmed, return here and sign in.");
@@ -458,6 +458,14 @@ export default function App() {
       const {data:ws,error}=await supabase.from("workspaces").select("*").eq("id",members[0].workspace_id).single();
       if(error) throw error;
       setWorkspace(ws);return ws;
+    }
+    // Recover safely if workspace creation succeeded but the owner-membership insert was interrupted.
+    const {data:ownedWorkspace,error:ownedWorkspaceError}=await supabase.from("workspaces").select("*").eq("created_by",user.id).order("created_at",{ascending:true}).limit(1).maybeSingle();
+    if(ownedWorkspaceError) throw ownedWorkspaceError;
+    if(ownedWorkspace){
+      const {error}=await supabase.from("workspace_members").insert({workspace_id:ownedWorkspace.id,user_id:user.id,role:"owner",workspace_owner_id:user.id});
+      if(error) throw error;
+      setWorkspace(ownedWorkspace);return ownedWorkspace;
     }
     const workspaceLabel=requestedName||user.user_metadata?.workspace_name||"My Workspace";
     const slug=workspaceLabel.toLowerCase().trim().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+"-"+user.id.slice(0,8);
