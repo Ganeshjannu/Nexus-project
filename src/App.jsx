@@ -538,7 +538,8 @@ function HomeDashboard({projects,onOpen,onDirectory,onCreate}) {
       return Array.isArray(value)?value:[];
     } catch { return []; }
   };
-  const visibleProjects=projects.filter(p=>!p.archived);\n  const activeProjects=visibleProjects.filter(p=>["Active","In Progress"].includes(p.status));
+  const visibleProjects=projects.filter(p=>!p.archived);
+  const activeProjects=visibleProjects.filter(p=>["Active","In Progress"].includes(p.status));
   const plannedProjects=visibleProjects.filter(p=>["Planning","Not Started"].includes(p.status));
   const completedProjects=visibleProjects.filter(p=>p.status==="Completed");
   const upcoming=visibleProjects.flatMap(project=>readProjectData(project,"milestones")
