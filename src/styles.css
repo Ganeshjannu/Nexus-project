@@ -111,3 +111,79 @@
 .drawer-actions .button{flex:1}
 .button.danger{background:#fff1f0;border:1px solid #ffd2ce;color:#b42318}
 .button.danger:hover{background:#ffe5e2;border-color:#fda29b}
+
+
+/* Nexus visual language alignment — reference UI */
+:root {
+  --nexus-navy: #192344;
+  --nexus-navy-hover: #243258;
+  --nexus-blue: #2864e8;
+  --nexus-blue-soft: #edf4ff;
+  --nexus-canvas: #f1f4f8;
+  --nexus-border: #e6eaf0;
+  --nexus-text: #202938;
+  --nexus-muted: #8b93a2;
+  --nexus-radius: 10px;
+}
+body { background: var(--nexus-canvas); color: var(--nexus-text); }
+.app-body { background: var(--nexus-canvas); }
+.sidebar {
+  background: var(--nexus-navy);
+  border-right: 0;
+  color: #e8edf8;
+}
+.workspace-switch { border-bottom: 1px solid #ffffff12; margin-bottom: 10px; }
+.workspace-logo { background: #294b91; color: #fff; }
+.workspace-switch strong { color: #f7f9ff; }
+.workspace-switch span, .workspace-switch>svg { color: #aab5cf; }
+.side-label { color: #8996b5; }
+.side-link { color: #c1cbe0; }
+.side-link svg { color: #aab6d0; }
+.side-link:hover { background: #ffffff0d; color: #fff; }
+.side-link.active {
+  background: #34436d;
+  color: #fff;
+  box-shadow: inset 3px 0 0 var(--nexus-blue);
+}
+.side-link.active svg { color: #fff; }
+.user-mini { border-top-color: #ffffff1c; }
+.user-mini strong { color: #f5f7fc; }
+.user-mini span, .user-mini>svg { color: #aab5cf; }
+.brand-mark { background: var(--nexus-blue); }
+.button.primary { background: var(--nexus-blue); box-shadow: 0 1px 2px #173f9c24; }
+.button.primary:hover { background: #1f56cf; filter: none; }
+.project-tab.selected, .plan-nav button.active, .work-nav button.active,
+.module-subnav button.active, .docs-categories button.active {
+  color: var(--nexus-blue);
+  border-bottom-color: var(--nexus-blue);
+}
+.project-tab.selected svg { color: var(--nexus-blue); }
+.text-button, .bottom-link { color: var(--nexus-blue); }
+.text-button:hover, .bottom-link:hover { color: #1d4fb7; }
+.project-avatar { background: #e8f0ff; color: #2857ad; }
+.project-tab:hover { color: var(--nexus-blue); }
+.side-link.active { font-weight: 600; }
+.metric-icon.blue-bg, .placeholder-icon { background: var(--nexus-blue-soft); color: var(--nexus-blue); }
+.progress span { background: var(--nexus-blue); }
+.panel, .metric-card, .entry-panel, .directory-card, .module-kpis>div,
+.docs-summary>div, .plan-summary>div, .work-metrics>div {
+  border-color: var(--nexus-border);
+  border-radius: var(--nexus-radius);
+  box-shadow: 0 1px 2px #17203308;
+}
+.directory-card:hover { border-color: #b8cdf8; box-shadow: 0 4px 14px #173f9c12; }
+.directory-view button.selected, .view-toggle button.chosen {
+  background: var(--nexus-blue-soft);
+  color: var(--nexus-blue);
+}
+.settings-nav button.active { background: var(--nexus-blue-soft); color: var(--nexus-blue); }
+.template-option.selected { border-color: #8eb0f5; background: #f5f8ff; box-shadow: 0 0 0 2px #2864e814; }
+.template-option.selected .template-radio { background: var(--nexus-blue); border-color: var(--nexus-blue); }
+.creation-step.active { border-color: #8eb0f5; background: #f5f8ff; color: var(--nexus-blue); }
+.creation-step.active span, .creation-step.complete span { background: var(--nexus-blue); }
+@media (prefers-reduced-motion: no-preference) {
+  .button, .side-link, .project-tab, .directory-card, .module-subnav button {
+    transition: background-color .16s ease, color .16s ease, border-color .16s ease, box-shadow .16s ease;
+  }
+}
+:focus-visible { outline: 2px solid #75a1ff; outline-offset: 2px; }
