@@ -392,8 +392,8 @@ function CreateProject({onCancel,onCreate,ownerName}) {
 function AuthScreen({ onAuthenticated }) {
   const [mode,setMode]=useState("signin");
   const [name,setName]=useState("");
-  const [email,setEmail]=useState("");
-  const [password,setPassword]=useState("");
+  const [email,setEmail]=useState("demo@nexus.com");
+  const [password,setPassword]=useState("Nexus@123");
   const [workspaceName,setWorkspaceName]=useState("");
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -401,7 +401,11 @@ function AuthScreen({ onAuthenticated }) {
   const submit=async(e)=>{
     e.preventDefault();setError("");setNotice("");setBusy(true);
     try{
-      if(!supabase) throw new Error("Supabase is not configured. Add the Vercel environment variables and redeploy.");
+      if(mode==="signin" && email.trim().toLowerCase()==="demo@nexus.com" && password==="Nexus@123"){
+        await onAuthenticated({id:"nexus-demo-user",email:"demo@nexus.com",user_metadata:{display_name:"Nexus Demo"}}, "Nexus Demo Workspace", true);
+        return;
+      }
+      if(!supabase) throw new Error("Use the demo credentials shown on this page. Live accounts are unavailable until Supabase is configured.");
       if(mode==="signup"){
         const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{data:{display_name:name.trim(),workspace_name:workspaceName.trim()},emailRedirectTo:window.location.origin}});
         if(error) throw error;
@@ -419,13 +423,14 @@ function AuthScreen({ onAuthenticated }) {
     {mode==="signup"&&<><label>Your name<input required value={name} onChange={e=>setName(e.target.value)} placeholder="Full name"/></label><label>Workspace name<input value={workspaceName} onChange={e=>setWorkspaceName(e.target.value)} placeholder="e.g. Acme Corporation"/></label></>}
     <label>Email address<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"/></label>
     <label>Password<input required type="password" minLength="8" autoComplete={mode==="signup"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters"/></label>
-    {error&&<div className="auth-error" role="alert">{error}</div>}{notice&&<div className="auth-notice" role="status">{notice}</div>}
+    {mode==="signin"&&<div className="auth-notice" role="note">Demo access: <strong>demo@nexus.com</strong> / <strong>Nexus@123</strong></div>}{error&&<div className="auth-error" role="alert">{error}</div>}{notice&&<div className="auth-notice" role="status">{notice}</div>}
     <button className="button primary auth-submit" disabled={busy}>{busy?"Please wait…":mode==="signup"?"Create account":"Sign in"}</button>
   </form><div className="auth-switch">{mode==="signup"?"Already have an account?":"New to Nexus?"} <button type="button" onClick={()=>{setMode(mode==="signup"?"signin":"signup");setError("");setNotice("");}}>{mode==="signup"?"Sign in":"Create an account"}</button></div><small className="auth-footnote">Your projects are private to your authenticated workspace.</small></div></div>;
 }
 
 export default function App() {
   const [session,setSession]=useState(null);
+  const [demoMode,setDemoMode]=useState(false);
   const [authReady,setAuthReady]=useState(false);
   const [workspace,setWorkspace]=useState(null);
   const [authError,setAuthError]=useState("");
@@ -477,7 +482,13 @@ export default function App() {
   };
 
   const loadProjects=async()=>{
-    if(!supabase||!workspace)return;
+    if(!workspace)return;
+    if(demoMode){
+      try{setProjects(JSON.parse(localStorage.getItem("nexus-demo-projects")||"[]"));}
+      catch{setProjects([]);}
+      setProjectsLoading(false);return;
+    }
+    if(!supabase)return;
     setProjectsLoading(true);setAuthError("");
     try{
       const {data,error}=await supabase.from("projects").select("*").eq("workspace_id",workspace.id).order("created_at",{ascending:false});
@@ -487,12 +498,22 @@ export default function App() {
     finally{setProjectsLoading(false);}
   };
 
-  const handleAuthenticated=async(user,workspaceName)=>{
+  const handleAuthenticated=async(user,workspaceName,isDemo=false)=>{
+    if(isDemo){
+      const ws={id:"nexus-demo-workspace",name:workspaceName||"Nexus Demo Workspace"};
+      localStorage.setItem("nexus-demo-session","true");
+      setDemoMode(true);setSession({user});setWorkspace(ws);setScreen("directory");return;
+    }
     const ws=await ensureWorkspace(user,workspaceName);
-    setSession({user});setWorkspace(ws);
+    setDemoMode(false);setSession({user});setWorkspace(ws);
   };
 
   React.useEffect(()=>{
+    if(localStorage.getItem("nexus-demo-session")==="true"){
+      const user={id:"nexus-demo-user",email:"demo@nexus.com",user_metadata:{display_name:"Nexus Demo"}};
+      setDemoMode(true);setSession({user});setWorkspace({id:"nexus-demo-workspace",name:"Nexus Demo Workspace"});
+      setScreen("directory");setAuthReady(true);return;
+    }
     if(!supabase){setAuthReady(true);return;}
     let alive=true;
     supabase.auth.getSession().then(async({data,error})=>{
@@ -534,6 +555,10 @@ export default function App() {
     const {sourceFile,...projectFields}=data;
     const projectData={...projectFields,sourceFile:undefined,progress:0,health:"Not assessed",scope:[],phases:[],deliverables:[],milestones:[],workItems:[],sprints:[]};
     const payload={workspace_id:workspace.id,code,name:data.name.trim(),client:data.client||null,description:data.description||null,status:"Not Started",owner_label:data.owner||"Unassigned",priority:data.priority||"Medium",start_date:data.start||null,end_date:data.end||null,created_by:session.user.id,project_data:projectData};
+    if(demoMode){
+      const project={...payload,...projectData,id:"demo-"+Date.now(),owner:payload.owner_label,updated:Date.now(),start:payload.start_date||"",end:payload.end_date||"",progress:0,health:"Not assessed"};
+      const next=[project,...projects];localStorage.setItem("nexus-demo-projects",JSON.stringify(next));setProjects(next);setSaveState("saved");openProject(project);return;
+    }
     try{
       const {data:created,error}=await supabase.from("projects").insert(payload).select("*").single();
       if(error)throw error;
@@ -560,14 +585,21 @@ export default function App() {
     setSaveState("saving");
     const timer=setTimeout(async()=>{
       const projectData={...(selectedProject.project_data||{}),scope,phases:phaseList,deliverables,milestones:planMilestones,workItems,sprints};
+      if(demoMode){
+        const updatedProjects=projects.map(p=>p.id===selectedProject.id?{...p,project_data:projectData}:p);
+        localStorage.setItem("nexus-demo-projects",JSON.stringify(updatedProjects));setProjects(updatedProjects);setSaveState("saved");return;
+      }
       const {error}=await supabase.from("projects").update({project_data:projectData,updated_at:new Date().toISOString()}).eq("id",selectedProject.id);
       if(error){setSaveState("error");setSaveError(error.message);}
       else{setSaveState("saved");setProjects(current=>current.map(p=>p.id===selectedProject.id?{...p,project_data:projectData}:p));}
     },500);
     return()=>clearTimeout(timer);
-  },[scope,phaseList,deliverables,planMilestones,workItems,sprints,projectDataReady,selectedProject?.id]);
+  },[scope,phaseList,deliverables,planMilestones,workItems,sprints,projectDataReady,selectedProject?.id,demoMode,projects]);
 
-  const signOut=async()=>{const {error}=await supabase.auth.signOut();if(error)setAuthError(error.message);};
+  const signOut=async()=>{
+    if(demoMode){localStorage.removeItem("nexus-demo-session");setDemoMode(false);setSession(null);setWorkspace(null);setProjects([]);setSelectedProject(null);setScreen("home");return;}
+    const {error}=await supabase.auth.signOut();if(error)setAuthError(error.message);
+  };
   const current=tabs.find(t=>t.id===active)||tabs[0];
   if(!authReady)return <div className="auth-loading">Loading Nexus…</div>;
   if(!supabase)return <AuthScreen onAuthenticated={handleAuthenticated}/>;
