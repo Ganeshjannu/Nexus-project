@@ -521,7 +521,19 @@ function CreateProject({onCancel,onCreate}) {
        const data=new Uint8Array(await file.arrayBuffer());
        const pdf=await pdfjs.getDocument({data}).promise;
        const pages=[];
-       for(let i=1;i<=pdf.numPages;i++){const page=await pdf.getPage(i);const content=await page.getTextContent();pages.push(content.items.map(item=>item.str).join(" "));}
+       for(let i=1;i<=pdf.numPages;i++){
+         const page=await pdf.getPage(i);
+         const content=await page.getTextContent();
+         const lines=[];
+         for(const item of content.items){
+           if(!item.str?.trim())continue;
+           const y=Math.round(item.transform?.[5]||0);
+           let line=lines.find(entry=>Math.abs(entry.y-y)<=2);
+           if(!line){line={y,parts:[]};lines.push(line);}
+           line.parts.push({x:item.transform?.[4]||0,text:item.str});
+         }
+         pages.push(lines.sort((a,b)=>b.y-a.y).map(line=>line.parts.sort((a,b)=>a.x-b.x).map(part=>part.text).join(" ")).join("\n"));
+       }
        text=pages.join("\n");
      }else if(file.type==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||lower.endsWith(".docx")){
        const mammoth=await import("mammoth/mammoth.browser");
@@ -545,14 +557,17 @@ function CreateProject({onCancel,onCreate}) {
      setDetails(d=>({...d,...(name?{name}:{}),...(client?{client}:{}),...(description?{description}:{}),...(start?{start:toDateInput(start)}:{}),...(end?{end:toDateInput(end)}:{})}));
      setPurpose(p=>({...p,...(businessNeed?{businessNeed}:{}),...(justification?{justification}:{}),...(objectives.length?{objectives}:{}),...(outcomes.length?{outcomes}:{}),...(inScope.length?{inScope}:{}),...(outScope.length?{outScope}:{}),...(stakeholders.length?{stakeholders}:{})}));
      const found=[name,client,description,businessNeed,justification,start,end,...objectives,...outcomes,...inScope,...outScope,...stakeholders].filter(Boolean).length;
-     setExtractionNote(found?("Extracted document content. Review the prefilled fields and correct anything that needs adjustment."):"Document text was read, but no recognized project fields were found. You can continue and enter details manually.");
+     setExtractionNote(found?("Extracted "+found+" field(s) from the document. Review every prefilled value in Project details and Project purpose before creating the project. Nothing is saved until you confirm Create project."):"Document text was read, but no recognized project fields were found. You can continue and enter details manually.");
    }catch(e){setError(e.message||"Unable to read this document.");setExtractionNote("");}
    finally{setExtracting(false);event.target.value="";}
  };
  const toDateInput=value=>{
-   const iso=value.match(/\\b(20\\d{2})[-/](\\d{1,2})[-/](\\d{1,2})\\b/);
-   if(iso)return iso[1]+"-"+iso[2].padStart(2,"0")+"-"+iso[3].padStart(2,"0");
-   const parsed=new Date(value);return !Number.isNaN(parsed.getTime())?parsed.toISOString().slice(0,10):"";
+   const clean=String(value||"").trim();
+   const iso=clean.match(/\\b(20\\d{2})[-/](\\d{1,2})[-/](\\d{1,2})\\b/);
+   if(iso){const month=Number(iso[2]),day=Number(iso[3]);if(month>=1&&month<=12&&day>=1&&day<=31)return iso[1]+"-"+iso[2].padStart(2,"0")+"-"+iso[3].padStart(2,"0");}
+   const dayFirst=clean.match(/\\b(\\d{1,2})[./-](\\d{1,2})[./-](20\\d{2})\\b/);
+   if(dayFirst){const day=Number(dayFirst[1]),month=Number(dayFirst[2]);if(day>=1&&day<=31&&month>=1&&month<=12)return dayFirst[3]+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0");}
+   const parsed=new Date(clean);return !Number.isNaN(parsed.getTime())?parsed.toISOString().slice(0,10):"";
  };
  const submit=()=>{if(!details.name.trim()){setError("Project name is required.");setStep(2);return;}if(details.start&&details.end&&details.end<details.start){setError("End date must be on or after the start date.");setStep(2);return;}onCreate({...details,...purpose,template,sourceDocument:documentName||null});};
  const next=()=>{setError("");if(step===2&&!details.name.trim()){setError("Project name is required.");return;}if(step===2&&details.start&&details.end&&details.end<details.start){setError("End date must be on or after the start date.");return;}setStep(Math.min(4,step+1));};
