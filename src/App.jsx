@@ -250,7 +250,7 @@ function WorkWorkspace({ projectCode, items, setItems, phaseList = [], deliverab
     const linked=planMilestones.filter(m=>(item.deliverableId&&m.deliverableId&&String(item.deliverableId)===String(m.deliverableId))||(item.phaseId&&m.phaseId&&String(item.phaseId)===String(m.phaseId)));
     return linked.filter(m=>m.date&&item.plannedEnd>m.date&&m.status!=="Completed").map(m=>({item,milestone:m}));
   });
-  const filtered=items.filter(i=>(filter==="All"||i.status===filter)&&(phaseFilter==="All"||(phaseFilter==="Unassigned"?!i.phaseId&&!i.phase||i.phaseId===phaseFilter||(!i.phaseId&&i.phase===phaseFilter)))&&(i.title.toLowerCase().includes(query.toLowerCase())||i.id.toLowerCase().includes(query.toLowerCase())));
+  const filtered=items.filter(i=>(filter==="All"||i.status===filter)&&(phaseFilter==="All"||(phaseFilter==="Unassigned"?(!i.phaseId&&(!i.phase||i.phase==="Unassigned")):(String(i.phaseId)===String(phaseFilter)||(!i.phaseId&&i.phase===phaseFilter))))&&(String(i.title||"").toLowerCase().includes(query.toLowerCase())||String(i.id||"").toLowerCase().includes(query.toLowerCase())));
   const addWorkItem=()=>{
     if(!title.trim()){setNotice("Add a work item title before saving.");return;}
     if(plannedStart&&plannedEnd&&plannedEnd<plannedStart){setNotice("Planned end date must be on or after the planned start date.");return;}
