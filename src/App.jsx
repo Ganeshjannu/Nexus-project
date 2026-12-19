@@ -303,35 +303,106 @@ function ProjectDirectory({projects,onOpen,onCreate,onUpdate}) {
 }
 function CreateProject({onCancel,onCreate}) {
  const [step,setStep]=useState(1),[template,setTemplate]=useState("Blank project");
- const [details,setDetails]=useState({name:"",client:"",description:"",owner:"Sarah Johnson",priority:"Medium",start:"2027-01-04",end:"2027-06-30",type:"Software Development"});
- const [purpose,setPurpose]=useState({businessNeed:"Customers currently depend on email and telephone support to track service requests, creating delays and increasing the support team's workload.",objectives:["Allow customers to submit service requests online","Provide real-time request tracking","Allow customers to update account information","Reduce manual support interactions"],outcomes:["Improved customer experience","Reduced support response time","Better request visibility","Improved operational efficiency"],successCriteria:"Customers can independently submit and track requests, see status updates, and securely update account information.",inScope:["Customer registration","Authentication","Service request submission","Request tracking","Customer profile management"],outScope:["Mobile application","AI-powered support chatbot","Third-party payment processing"],stakeholders:["Project sponsor","Project manager","Product owner","Development team","QA team","Client representative"],justification:"A self-service portal will reduce support workload, improve transparency and give customers faster access to service information."});
+ const [details,setDetails]=useState({name:"",client:"",description:"",owner:"Sarah Johnson",priority:"Medium",start:"",end:"",type:"Software Development"});
+ const [purpose,setPurpose]=useState({businessNeed:"",objectives:[],outcomes:[],inScope:[],outScope:[],stakeholders:[],justification:""});
  const [error,setError]=useState("");
+ const [documentName,setDocumentName]=useState("");
+ const [extracting,setExtracting]=useState(false);
+ const [extractionNote,setExtractionNote]=useState("");
  const templates=[{name:"Blank project",desc:"Start with a clean project and configure the plan yourself.",config:"No predefined phases or work items"},{name:"Software development",desc:"A flexible starting point for a software delivery project.",config:"Suggested workflow and sample work structure"},{name:"Product launch",desc:"Coordinate launch activities across product and business teams.",config:"Launch checklist and milestone suggestions"},{name:"Marketing campaign",desc:"Plan campaign work, approvals and delivery.",config:"Campaign task structure and review workflow"}];
  const update=(key,value)=>setDetails(d=>({...d,[key]:value}));
  const updatePurpose=(key,value)=>setPurpose(p=>({...p,[key]:value}));
- const submit=()=>{if(!details.name.trim()){setError("Project name is required.");setStep(2);return;}if(details.start&&details.end&&details.end<details.start){setError("End date must be on or after the start date.");setStep(2);return;}onCreate({...details,...purpose,template});};
+ const getSection=(text,labels)=>{
+   for(const label of labels){
+     const re=new RegExp("(?:^|\\n)\\s*"+label+"\\s*[:\\-]\\s*([^\\n]+)","i");
+     const match=text.match(re); if(match?.[1]?.trim()) return match[1].trim();
+   }
+   return "";
+ };
+ const getList=(text,labels)=>{
+   for(const label of labels){
+     const re=new RegExp("(?:^|\\n)\\s*"+label+"\\s*[:\\-]?\\s*\\n((?:(?:\\s*[-•*]\\s*|\\s*\\d+[.)]\\s*).+\\n?)+)","i");
+     const match=text.match(re);
+     if(match?.[1]) return match[1].split("\n").map(x=>x.replace(/^\\s*(?:[-•*]|\\d+[.)])\\s*/,"").trim()).filter(Boolean);
+   }
+   return [];
+ };
+ const extractDocument=async(event)=>{
+   const file=event.target.files?.[0]; if(!file) return;
+   setError("");setExtractionNote("");setDocumentName(file.name);setExtracting(true);
+   try{
+     let text="";
+     const lower=file.name.toLowerCase();
+     if(file.type==="application/pdf"||lower.endsWith(".pdf")){
+       const pdfjs=await import("pdfjs-dist");
+       pdfjs.GlobalWorkerOptions.workerSrc=new URL("pdfjs-dist/build/pdf.worker.min.mjs",import.meta.url).toString();
+       const data=new Uint8Array(await file.arrayBuffer());
+       const pdf=await pdfjs.getDocument({data}).promise;
+       const pages=[];
+       for(let i=1;i<=pdf.numPages;i++){const page=await pdf.getPage(i);const content=await page.getTextContent();pages.push(content.items.map(item=>item.str).join(" "));}
+       text=pages.join("\n");
+     }else if(file.type==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||lower.endsWith(".docx")){
+       const mammoth=await import("mammoth/mammoth.browser");
+       const result=await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});text=result.value||"";
+     }else{
+       throw new Error("Please upload a PDF or DOCX document.");
+     }
+     if(!text.trim()) throw new Error("No selectable text was found. Scanned documents need OCR before they can be extracted.");
+     const name=getSection(text,["Project Name","Project Title","Engagement Name","Assignment Name"]);
+     const client=getSection(text,["Client Name","Customer Name","Organization","Organisation","Client"]);
+     const description=getSection(text,["Project Description","Scope Overview","Overview","Background"]);
+     const businessNeed=getSection(text,["Business Need","Business Problem","Purpose","Background"]);
+     const justification=getSection(text,["Project Justification","Rationale","Business Case"]);
+     const start=getSection(text,["Start Date","Proposed Start Date","Project Start"]);
+     const end=getSection(text,["End Date","Target End Date","Completion Date","Project End"]);
+     const objectives=getList(text,["Project Objectives","Objectives","Goals"]);
+     const outcomes=getList(text,["Expected Outcomes","Outcomes","Deliverables/Outcomes"]);
+     const inScope=getList(text,["In Scope","Scope Inclusions","Included Scope"]);
+     const outScope=getList(text,["Out of Scope","Scope Exclusions","Excluded Scope"]);
+     const stakeholders=getList(text,["Stakeholders","Key Stakeholders","Project Stakeholders"]);
+     setDetails(d=>({...d,...(name?{name}:{}),...(client?{client}:{}),...(description?{description}:{}),...(start?{start:toDateInput(start)}:{}),...(end?{end:toDateInput(end)}:{})}));
+     setPurpose(p=>({...p,...(businessNeed?{businessNeed}:{}),...(justification?{justification}:{}),...(objectives.length?{objectives}:{}),...(outcomes.length?{outcomes}:{}),...(inScope.length?{inScope}:{}),...(outScope.length?{outScope}:{}),...(stakeholders.length?{stakeholders}:{})}));
+     const found=[name,client,description,businessNeed,justification,start,end,...objectives,...outcomes,...inScope,...outScope,...stakeholders].filter(Boolean).length;
+     setExtractionNote(found?("Extracted document content. Review the prefilled fields and correct anything that needs adjustment."):"Document text was read, but no recognized project fields were found. You can continue and enter details manually.");
+   }catch(e){setError(e.message||"Unable to read this document.");setExtractionNote("");}
+   finally{setExtracting(false);event.target.value="";}
+ };
+ const toDateInput=value=>{
+   const iso=value.match(/\\b(20\\d{2})[-/](\\d{1,2})[-/](\\d{1,2})\\b/);
+   if(iso)return iso[1]+"-"+iso[2].padStart(2,"0")+"-"+iso[3].padStart(2,"0");
+   const parsed=new Date(value);return !Number.isNaN(parsed.getTime())?parsed.toISOString().slice(0,10):"";
+ };
+ const submit=()=>{if(!details.name.trim()){setError("Project name is required.");setStep(2);return;}if(details.start&&details.end&&details.end<details.start){setError("End date must be on or after the start date.");setStep(2);return;}onCreate({...details,...purpose,template,sourceDocument:documentName||null});};
  const next=()=>{setError("");if(step===2&&!details.name.trim()){setError("Project name is required.");return;}if(step===2&&details.start&&details.end&&details.end<details.start){setError("End date must be on or after the start date.");return;}setStep(Math.min(4,step+1));};
  return <div className="entry-page create-project-page"><div className="entry-heading"><div><div className="eyebrow">PROJECT INITIATION</div><h1>Create project</h1><p>Capture the project request and business context. Detailed planning happens inside the workspace.</p></div><button className="button secondary" onClick={onCancel}>Cancel</button></div>
  <div className="creation-progress">{["Choose template","Project details","Project purpose","Review & create"].map((label,i)=><button key={label} className={"creation-step "+(step===i+1?"active":step>i+1?"complete":"")} onClick={()=>i+1<step&&setStep(i+1)}><span>{step>i+1?"✓":i+1}</span>{label}</button>)}</div>
  <div className="create-project-layout"><section className="entry-panel create-project-form">
- {step===1&&<><div className="entry-panel-head"><div><h2>Choose a starting point</h2><p>Select a template or begin with a blank project. Template selection is optional.</p></div></div><div className="template-options">{templates.map(t=><button type="button" key={t.name} className={"template-option "+(template===t.name?"selected":"")} onClick={()=>setTemplate(t.name)}><span className="template-radio">{template===t.name?"✓":""}</span><strong>{t.name}</strong><small>{t.desc}</small><em>{t.config}</em></button>)}</div></>}
- {step===2&&<><div className="entry-panel-head"><div><h2>Project details</h2><p>Only the project name is required. Other details can be completed later.</p></div></div><label>Project name <em>Required</em><input autoFocus value={details.name} onChange={e=>update("name",e.target.value)} placeholder="e.g. Customer Self-Service Portal"/></label><div className="create-form-two"><label>Client<input value={details.client} onChange={e=>update("client",e.target.value)} placeholder="Client or organization"/></label><label>Project owner<select value={details.owner} onChange={e=>update("owner",e.target.value)}>{["Sarah Johnson","Emily Davis","Michael Chen","Alex Morgan","James Wilson","Robert Taylor"].map(x=><option key={x}>{x}</option>)}</select></label></div><label>Project description<textarea value={details.description} onChange={e=>update("description",e.target.value)} placeholder="What is this project intended to achieve?"/></label><div className="create-form-two"><label>Priority<select value={details.priority} onChange={e=>update("priority",e.target.value)}>{["Low","Medium","High","Critical"].map(x=><option key={x}>{x}</option>)}</select></label><label>Project type<select value={details.type} onChange={e=>update("type",e.target.value)}>{["Software Development","Business Operations","Product Development","Marketing","Infrastructure","Other"].map(x=><option key={x}>{x}</option>)}</select></label></div><div className="create-form-two"><label>Start date<input type="date" value={details.start} onChange={e=>update("start",e.target.value)}/></label><label>End date<input type="date" value={details.end} onChange={e=>update("end",e.target.value)}/></label></div></>}
- {step===3&&<><div className="entry-panel-head"><div><h2>Project purpose</h2><p>Describe why the project exists and how success will be measured. These details seed the Overview and Plan.</p></div></div><label>Business need<textarea value={purpose.businessNeed} onChange={e=>updatePurpose("businessNeed",e.target.value)}/></label><label>Project objectives <span>One objective per line</span><textarea value={purpose.objectives.join("\n")} onChange={e=>updatePurpose("objectives",e.target.value.split("\n").filter(Boolean))}/></label><label>Expected outcomes <span>One outcome per line</span><textarea value={purpose.outcomes.join("\n")} onChange={e=>updatePurpose("outcomes",e.target.value.split("\n").filter(Boolean))}/></label><label>Success criteria<textarea value={purpose.successCriteria} onChange={e=>updatePurpose("successCriteria",e.target.value)}/></label><div className="create-form-two"><label>Initial scope <span>One item per line</span><textarea value={purpose.inScope.join("\n")} onChange={e=>updatePurpose("inScope",e.target.value.split("\n").filter(Boolean))}/></label><label>Out of scope <span>One item per line</span><textarea value={purpose.outScope.join("\n")} onChange={e=>updatePurpose("outScope",e.target.value.split("\n").filter(Boolean))}/></label></div><label>Stakeholders <span>One stakeholder group per line</span><textarea value={purpose.stakeholders.join("\n")} onChange={e=>updatePurpose("stakeholders",e.target.value.split("\n").filter(Boolean))}/></label><label>Project justification<textarea value={purpose.justification} onChange={e=>updatePurpose("justification",e.target.value)}/></label></>}
- {step===4&&<><div className="entry-panel-head"><div><h2>Review & create</h2><p>Review the initiation information before creating the project. You can edit it by returning to an earlier step.</p></div></div><div className="review-section"><h3>Template</h3><p>{template}</p></div><div className="review-section"><h3>Project details</h3><div className="review-grid">{[["Project name",details.name],["Client",details.client||"Not specified"],["Owner",details.owner],["Priority",details.priority],["Project type",details.type],["Dates",details.start+" → "+details.end]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div><p>{details.description||"No description added."}</p></div><div className="review-section"><h3>Business need</h3><p>{purpose.businessNeed}</p><h3>Objectives</h3><ul>{purpose.objectives.map(x=><li key={x}>{x}</li>)}</ul><h3>Expected outcomes</h3><ul>{purpose.outcomes.map(x=><li key={x}>{x}</li>)}</ul><h3>Success criteria</h3><p>{purpose.successCriteria}</p><div className="review-grid"><div><h3>Initial scope</h3><ul>{purpose.inScope.map(x=><li key={x}>{x}</li>)}</ul></div><div><h3>Out of scope</h3><ul>{purpose.outScope.map(x=><li key={x}>{x}</li>)}</ul></div></div><h3>Stakeholders</h3><p>{purpose.stakeholders.join(", ")}</p><h3>Project justification</h3><p>{purpose.justification}</p></div></>}
+ {step===1&&<><div className="entry-panel-head"><div><h2>Choose a starting point</h2><p>Select a template or begin with a blank project. Template selection is optional.</p></div></div><div className="document-upload-panel"><div><strong>Prefill from an OMR or SOW</strong><p>Upload a PDF or DOCX and Nexus will extract available project information for you to review.</p></div><label className="button secondary upload-document-button">{extracting?"Reading document…":"Upload OMR / SOW"}<input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={extractDocument} disabled={extracting}/></label>{documentName&&<span className="document-file-name">{documentName}</span>}{extractionNote&&<div className="extraction-note">{extractionNote}</div>}</div><div className="template-options">{templates.map(t=><button type="button" key={t.name} className={"template-option "+(template===t.name?"selected":"")} onClick={()=>setTemplate(t.name)}><span className="template-radio">{template===t.name?"✓":""}</span><strong>{t.name}</strong><small>{t.desc}</small><em>{t.config}</em></button>)}</div></>}
+ {step===2&&<><div className="entry-panel-head"><div><h2>Project details</h2><p>Review the extracted information. Only the project name is required.</p></div></div><label>Project name <em>Required</em><input autoFocus value={details.name} onChange={e=>update("name",e.target.value)} placeholder="e.g. Customer Self-Service Portal"/></label><div className="create-form-two"><label>Client<input value={details.client} onChange={e=>update("client",e.target.value)} placeholder="Client or organization"/></label><label>Project owner<select value={details.owner} onChange={e=>update("owner",e.target.value)}>{["Sarah Johnson","Emily Davis","Michael Chen","Alex Morgan","James Wilson","Robert Taylor"].map(x=><option key={x}>{x}</option>)}</select></label></div><label>Project description<textarea value={details.description} onChange={e=>update("description",e.target.value)} placeholder="What is this project intended to achieve?"/></label><div className="create-form-two"><label>Priority<select value={details.priority} onChange={e=>update("priority",e.target.value)}>{["Low","Medium","High","Critical"].map(x=><option key={x}>{x}</option>)}</select></label><label>Project type<select value={details.type} onChange={e=>update("type",e.target.value)}>{["Software Development","Business Operations","Product Development","Marketing","Infrastructure","Other"].map(x=><option key={x}>{x}</option>)}</select></label></div><div className="create-form-two"><label>Start date<input type="date" value={details.start} onChange={e=>update("start",e.target.value)}/></label><label>End date<input type="date" value={details.end} onChange={e=>update("end",e.target.value)}/></label></div></>}
+ {step===3&&<><div className="entry-panel-head"><div><h2>Project purpose</h2><p>Describe why the project exists and what it aims to achieve. These details seed the Overview and Plan.</p></div></div><label>Business need<textarea value={purpose.businessNeed} onChange={e=>updatePurpose("businessNeed",e.target.value)}/></label><label>Project objectives <span>One objective per line</span><textarea value={purpose.objectives.join("\n")} onChange={e=>updatePurpose("objectives",e.target.value.split("\n").filter(Boolean))}/></label><label>Expected outcomes <span>One outcome per line</span><textarea value={purpose.outcomes.join("\n")} onChange={e=>updatePurpose("outcomes",e.target.value.split("\n").filter(Boolean))}/></label><div className="create-form-two"><label>Initial scope <span>One item per line</span><textarea value={purpose.inScope.join("\n")} onChange={e=>updatePurpose("inScope",e.target.value.split("\n").filter(Boolean))}/></label><label>Out of scope <span>One item per line</span><textarea value={purpose.outScope.join("\n")} onChange={e=>updatePurpose("outScope",e.target.value.split("\n").filter(Boolean))}/></label></div><label>Stakeholders <span>One stakeholder group per line</span><textarea value={purpose.stakeholders.join("\n")} onChange={e=>updatePurpose("stakeholders",e.target.value.split("\n").filter(Boolean))}/></label><label>Project justification<textarea value={purpose.justification} onChange={e=>updatePurpose("justification",e.target.value)}/></label></>}
+ {step===4&&<><div className="entry-panel-head"><div><h2>Review & create</h2><p>Review the initiation information before creating the project. You can edit it by returning to an earlier step.</p></div></div><div className="review-section"><h3>Template</h3><p>{template}</p></div><div className="review-section"><h3>Project details</h3><div className="review-grid">{[["Project name",details.name],["Client",details.client||"Not specified"],["Owner",details.owner],["Priority",details.priority],["Project type",details.type],["Dates",(details.start||"Not set")+" → "+(details.end||"Not set")]].map(([k,v])=><div key={k}><small>{k}</small><strong>{v}</strong></div>)}</div><p>{details.description||"No description added."}</p></div><div className="review-section"><h3>Business need</h3><p>{purpose.businessNeed||"Not provided"}</p><h3>Objectives</h3><ul>{purpose.objectives.map(x=><li key={x}>{x}</li>)}</ul><h3>Expected outcomes</h3><ul>{purpose.outcomes.map(x=><li key={x}>{x}</li>)}</ul><div className="review-grid"><div><h3>Initial scope</h3><ul>{purpose.inScope.map(x=><li key={x}>{x}</li>)}</ul></div><div><h3>Out of scope</h3><ul>{purpose.outScope.map(x=><li key={x}>{x}</li>)}</ul></div></div><h3>Stakeholders</h3><p>{purpose.stakeholders.join(", ")||"Not provided"}</p><h3>Project justification</h3><p>{purpose.justification||"Not provided"}</p>{documentName&&<p>Source document: {documentName}</p>}</div></>}
  {error&&<div className="form-error">{error}</div>}<div className="create-form-actions">{step>1&&<button className="button secondary" onClick={()=>{setError("");setStep(step-1)}}>Back</button>}<span className="create-step-spacer"/>{step<4?<button className="button primary" onClick={next}>Continue</button>:<button className="button primary" onClick={submit}>Create project</button>}</div>
  </section><aside className="create-guidance"><div className="placeholder-icon"><Target size={22}/></div><h3>Progressive planning</h3><p>Project creation captures the request and initial context only. Do not configure detailed phases, tasks, deliverables, milestones, budgets or baselines here.</p><div className="guidance-step"><b>1</b><span>Initiate with a template and business context</span></div><div className="guidance-step"><b>2</b><span>Plan progressively inside Plan</span></div><div className="guidance-step"><b>3</b><span>Execute and monitor in the workspace</span></div></aside></div></div>;
 }
+
 
 export default function App() {
   const [screen,setScreen]=useState("home");
   const [active,setActive]=useState("overview");
   const [menuOpen,setMenuOpen]=useState(false);
-  const [projects,setProjects]=useState([
-    {...defaultProject,priority:"High",updated:3,description:"A secure customer portal for submitting and tracking service requests.",client:"Acme Technologies",start:"04 Jan 2027",end:"30 Jun 2027"},
-    {name:"ERP Implementation",code:"PRJ-025",owner:"Michael Chen",status:"Planning",health:"Not assessed",progress:20,priority:"High",updated:2,start:"01 Feb 2027",end:"30 Nov 2027"},
-    {name:"Website Redesign",code:"PRJ-026",owner:"Emily Davis",status:"Active",health:"On track",progress:80,priority:"Medium",updated:1,start:"04 Jan 2027",end:"31 Mar 2027"},
-    {name:"Office Relocation",code:"PRJ-027",owner:"James Wilson",status:"Completed",health:"On track",progress:100,priority:"Low",updated:0,start:"04 Jan 2027",end:"28 Feb 2027"}
-  ]);
+  const [projects,setProjects]=useState(()=>{
+    try{
+      const saved=localStorage.getItem("nexus.projects.v1");
+      if(saved){const parsed=JSON.parse(saved);if(Array.isArray(parsed))return parsed;}
+    }catch(error){console.warn("Unable to load saved Nexus projects",error);}
+    return [
+      {...defaultProject,priority:"High",updated:3,description:"A secure customer portal for submitting and tracking service requests.",client:"Acme Technologies",start:"04 Jan 2027",end:"30 Jun 2027"},
+      {name:"ERP Implementation",code:"PRJ-025",owner:"Michael Chen",status:"Planning",health:"Not assessed",progress:20,priority:"High",updated:2,start:"01 Feb 2027",end:"30 Nov 2027"},
+      {name:"Website Redesign",code:"PRJ-026",owner:"Emily Davis",status:"Active",health:"On track",progress:80,priority:"Medium",updated:1,start:"04 Jan 2027",end:"31 Mar 2027"},
+      {name:"Office Relocation",code:"PRJ-027",owner:"James Wilson",status:"Completed",health:"On track",progress:100,priority:"Low",updated:0,start:"04 Jan 2027",end:"28 Feb 2027"}
+    ];
+  });
+  React.useEffect(()=>{try{localStorage.setItem("nexus.projects.v1",JSON.stringify(projects));}catch(error){console.error("Unable to save Nexus projects",error);}},[projects]);
   const [selectedProject,setSelectedProject]=useState(defaultProject);
   const [scope,setScope]=useState(initialScope);
   const [phaseList,setPhaseList]=useState(initialPlanPhases);
@@ -342,7 +413,10 @@ export default function App() {
   const createProject=(data)=>{
     const n=Math.max(24,...projects.map(p=>Number(p.code.split("-")[1])||0))+1;
     const p={...data,name:data.name,code:`PRJ-${n}`,owner:data.owner,status:"Not Started",health:"Not assessed",progress:0,priority:data.priority,updated:Date.now(),start:data.start||"Not set",end:data.end||"Not set"};
-    setProjects([p,...projects]);openProject(p);
+    const nextProjects=[p,...projects];
+    try{localStorage.setItem("nexus.projects.v1",JSON.stringify(nextProjects));}
+    catch(error){window.alert("The project could not be saved in this browser. Storage may be full or unavailable. Please try again.");return;}
+    setProjects(nextProjects);openProject(p);
   };
   const current=tabs.find(t=>t.id===active)||tabs[0];
   if(screen==="home") return <><header className="topbar"><div className="brand"><div className="brand-mark">N</div><span>Nexus</span><span className="brand-divider">/</span><span className="brand-product">Workspace</span></div><div className="topbar-right"><button className="search-trigger"><Search size={16}/><span>Search anything</span></button><Avatar initials="OR"/></div></header><div className="app-body"><aside className="sidebar"><div className="workspace-switch"><div className="workspace-logo">AC</div><div><strong>Acme Corporation</strong><span>Workspace</span></div></div><div className="side-label">WORKSPACE</div><button className="side-link active" onClick={()=>setScreen("home")}><Home size={17}/> Home</button><button className="side-link" onClick={()=>setScreen("directory")}><FolderKanban size={17}/> Projects</button><div className="sidebar-bottom"><div className="user-mini"><Avatar initials="OR"/><div><strong>Olivia Rhye</strong><span>Project Manager</span></div></div></div></aside><main className="main-area"><HomeDashboard projects={projects} onOpen={openProject} onDirectory={()=>setScreen("directory")} onCreate={()=>setScreen("create")}/></main></div></>;
