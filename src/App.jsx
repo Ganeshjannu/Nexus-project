@@ -586,7 +586,8 @@ export default function App() {
     const timer=setTimeout(async()=>{
       const projectData={...(selectedProject.project_data||{}),scope,phases:phaseList,deliverables,milestones:planMilestones,workItems,sprints};
       if(demoMode){
-        const updatedProjects=projects.map(p=>p.id===selectedProject.id?{...p,project_data:projectData}:p);
+        const currentProjects=JSON.parse(localStorage.getItem("nexus-demo-projects")||"[]");
+        const updatedProjects=currentProjects.map(p=>p.id===selectedProject.id?{...p,project_data:projectData}:p);
         localStorage.setItem("nexus-demo-projects",JSON.stringify(updatedProjects));setProjects(updatedProjects);setSaveState("saved");return;
       }
       const {error}=await supabase.from("projects").update({project_data:projectData,updated_at:new Date().toISOString()}).eq("id",selectedProject.id);
@@ -594,7 +595,7 @@ export default function App() {
       else{setSaveState("saved");setProjects(current=>current.map(p=>p.id===selectedProject.id?{...p,project_data:projectData}:p));}
     },500);
     return()=>clearTimeout(timer);
-  },[scope,phaseList,deliverables,planMilestones,workItems,sprints,projectDataReady,selectedProject?.id,demoMode,projects]);
+  },[scope,phaseList,deliverables,planMilestones,workItems,sprints,projectDataReady,selectedProject?.id,demoMode]);
 
   const signOut=async()=>{
     if(demoMode){localStorage.removeItem("nexus-demo-session");setDemoMode(false);setSession(null);setWorkspace(null);setProjects([]);setSelectedProject(null);setScreen("home");return;}
@@ -602,7 +603,7 @@ export default function App() {
   };
   const current=tabs.find(t=>t.id===active)||tabs[0];
   if(!authReady)return <div className="auth-loading">Loading Nexus…</div>;
-  if(!supabase)return <AuthScreen onAuthenticated={handleAuthenticated}/>;
+  if(!supabase&&!demoMode)return <AuthScreen onAuthenticated={handleAuthenticated}/>;
   if(!session||!workspace)return <><AuthScreen onAuthenticated={handleAuthenticated}/>{authError&&<div className="auth-global-error">{authError}</div>}</>;
   if(projectsLoading)return <div className="auth-loading">Loading your workspace…</div>;
 
