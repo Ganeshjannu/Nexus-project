@@ -811,7 +811,8 @@ export default function App() {
     return [defaultProject];
   });
   React.useEffect(()=>{try{localStorage.setItem("nexus.projects.v1",JSON.stringify(projects));}catch(error){console.error("Unable to save Nexus projects",error);}},[projects]);
-  const [selectedProject,setSelectedProject]=useState(defaultProject);
+  const [selectedProject,setSelectedProject]=useState(null);
+  const [workspaceLoaded,setWorkspaceLoaded]=useState(false);
   const [scope,setScope]=useState([]);
   const [phaseList,setPhaseList]=useState([]);
   const [deliverables,setDeliverables]=useState([]);
@@ -820,7 +821,30 @@ export default function App() {
   const [teamMembers,setTeamMembers]=useState([]);
   const [changeRequests,setChangeRequests]=useState([]);
   const [projectDocs,setProjectDocs]=useState([]);
-  const openProject=(p)=>{setSelectedProject(p);const seeded=p.code==="PRJ-024";const read=(key,fallback)=>{try{const raw=localStorage.getItem(`nexus.project.${p.code}.${key}`);if(raw===null)return fallback;const parsed=JSON.parse(raw);return seeded&&Array.isArray(parsed)&&parsed.length===0&&fallback.length?fallback:parsed;}catch{return fallback;}};setScope(read("scope",seeded?initialScope:[]));setPhaseList(read("phases",seeded?initialPlanPhases:[]));setDeliverables(read("deliverables",seeded?initialDeliverables:[]));setPlanMilestones(read("milestones",seeded?initialPlanMilestones:[]));setWorkItems(read("work",seeded?initialWorkItems:[]));setTeamMembers(read("team",seeded?initialTeamMembers:[]));setChangeRequests(read("changes",seeded?initialChangeRequests:[]));setProjectDocs(read("docs",seeded?initialProjectDocs:[]));setActive("overview");setScreen("workspace");};
+  const openProject=(p)=>{
+    setWorkspaceLoaded(false);
+    setSelectedProject(p);
+    const seeded=p.code==="PRJ-024";
+    const read=(key,fallback)=>{
+      try{
+        const raw=localStorage.getItem(`nexus.project.${p.code}.${key}`);
+        if(raw===null)return fallback;
+        const parsed=JSON.parse(raw);
+        return Array.isArray(parsed)?parsed:fallback;
+      }catch{return fallback;}
+    };
+    setScope(read("scope",seeded?initialScope:[]));
+    setPhaseList(read("phases",seeded?initialPlanPhases:[]));
+    setDeliverables(read("deliverables",seeded?initialDeliverables:[]));
+    setPlanMilestones(read("milestones",seeded?initialPlanMilestones:[]));
+    setWorkItems(read("work",seeded?initialWorkItems:[]));
+    setTeamMembers(read("team",seeded?initialTeamMembers:[]));
+    setChangeRequests(read("changes",seeded?initialChangeRequests:[]));
+    setProjectDocs(read("docs",seeded?initialProjectDocs:[]));
+    setWorkspaceLoaded(true);
+    setActive("overview");
+    setScreen("workspace");
+  };
   const createProject=(data)=>{
     const n=Math.max(24,...projects.map(p=>Number(p.code.split("-")[1])||0))+1;
     const p={...data,name:data.name,code:`PRJ-${n}`,owner:data.owner,status:"Not Started",health:"Not assessed",progress:0,priority:data.priority,updated:Date.now(),start:data.start||"Not set",end:data.end||"Not set"};
@@ -835,7 +859,7 @@ export default function App() {
     }catch(error){window.alert("The project could not be saved in this browser. Storage may be full or unavailable. Please try again.");return;}
     setProjects(nextProjects);openProject(p);
   };
-  React.useEffect(()=>{if(!selectedProject?.code)return;const entries={scope,phases:phaseList,deliverables,milestones:planMilestones,work:workItems,team:teamMembers,changes:changeRequests,docs:projectDocs};for(const [key,value] of Object.entries(entries)){try{localStorage.setItem(`nexus.project.${selectedProject.code}.${key}`,JSON.stringify(value));}catch(error){console.error("Unable to persist project "+key,error);}}},[selectedProject?.code,scope,phaseList,deliverables,planMilestones,workItems,teamMembers,changeRequests,projectDocs]);
+  React.useEffect(()=>{if(!workspaceLoaded||!selectedProject?.code)return;const entries={scope,phases:phaseList,deliverables,milestones:planMilestones,work:workItems,team:teamMembers,changes:changeRequests,docs:projectDocs};for(const [key,value] of Object.entries(entries)){try{localStorage.setItem(`nexus.project.${selectedProject.code}.${key}`,JSON.stringify(value));}catch(error){console.error("Unable to persist project "+key,error);}}},[workspaceLoaded,selectedProject?.code,scope,phaseList,deliverables,planMilestones,workItems,teamMembers,changeRequests,projectDocs]);
   const current=tabs.find(t=>t.id===active)||tabs[0];
   if(screen==="home") return <><header className="topbar"><div className="brand"><div className="brand-mark">N</div><span>Nexus</span><span className="brand-divider">/</span><span className="brand-product">Workspace</span></div><div className="topbar-right"><button className="search-trigger"><Search size={16}/><span>Search anything</span></button><Avatar initials="OR"/></div></header><div className="app-body"><aside className="sidebar"><div className="workspace-switch"><div className="workspace-logo">AC</div><div><strong>Acme Corporation</strong><span>Workspace</span></div></div><div className="side-label">WORKSPACE</div><button className="side-link active" onClick={()=>setScreen("home")}><Home size={17}/> Home</button><button className="side-link" onClick={()=>setScreen("directory")}><FolderKanban size={17}/> Projects</button><div className="sidebar-bottom"><div className="user-mini"><Avatar initials="OR"/><div><strong>Olivia Rhye</strong><span>Project Manager</span></div></div></div></aside><main className="main-area"><HomeDashboard projects={projects} onOpen={openProject} onDirectory={()=>setScreen("directory")} onCreate={()=>setScreen("create")}/></main></div></>;
   if(screen==="project-detail") return <><header className="topbar"><div className="brand"><div className="brand-mark">N</div><span>Nexus</span><span className="brand-divider">/</span><span className="brand-product">Workspace</span></div><div className="topbar-right"><Avatar initials="OR"/></div></header><div className="app-body"><aside className="sidebar"><div className="workspace-switch"><div className="workspace-logo">AC</div><div><strong>Acme Corporation</strong><span>Workspace</span></div></div><div className="side-label">WORKSPACE</div><button className="side-link" onClick={()=>setScreen("home")}><Home size={17}/> Home</button><button className="side-link active" onClick={()=>setScreen("directory")}><FolderKanban size={17}/> Projects</button></aside><main className="main-area"><ProjectDetails project={selectedProject} onBack={()=>setScreen("directory")} onOpenWorkspace={()=>openProject(selectedProject)}/></main></div></>;
