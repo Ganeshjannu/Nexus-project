@@ -776,7 +776,7 @@ export default function App() {
       const saved=localStorage.getItem("nexus.projects.v1");
       if(saved){const parsed=JSON.parse(saved);if(Array.isArray(parsed))return parsed.length?parsed:[defaultProject];}
     }catch(error){console.warn("Unable to load saved Nexus projects",error);}
-    return [];
+    return [defaultProject];
   });
   React.useEffect(()=>{try{localStorage.setItem("nexus.projects.v1",JSON.stringify(projects));}catch(error){console.error("Unable to save Nexus projects",error);}},[projects]);
   const [selectedProject,setSelectedProject]=useState(defaultProject);
