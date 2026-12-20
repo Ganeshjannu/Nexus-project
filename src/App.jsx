@@ -260,8 +260,8 @@ const initialSprints = [];
 function WorkWorkspace({ projectCode, items, setItems, phaseList = [], deliverables = [], planMilestones = [], docs = [], setDocs = () => {}, workflowByType = {}, people = [] }) {
   const [view,setView]=useState("Backlog");
   const statusesFor=kind=>workflowByType[kind]?.length?workflowByType[kind]:["To do","In progress","Done"];
-  const [sprints,setSprints]=useState(()=>{try{return JSON.parse(localStorage.getItem(`nexus.project.${projectCode}.sprints`)||"[]");}catch{return [];}});
-  React.useEffect(()=>{try{setSprints(JSON.parse(localStorage.getItem(`nexus.project.${projectCode}.sprints`)||"[]"));}catch{setSprints([]);}},[projectCode]);
+  const [sprints,setSprints]=useState(()=>{try{const saved=localStorage.getItem(`nexus.project.${projectCode}.sprints`);const parsed=saved?JSON.parse(saved):[];return projectCode==="PRJ-024"&&parsed.length===0?initialSprints:parsed;}catch{return projectCode==="PRJ-024"?initialSprints:[];}});
+  React.useEffect(()=>{try{const saved=localStorage.getItem(`nexus.project.${projectCode}.sprints`);const parsed=saved?JSON.parse(saved):[];setSprints(projectCode==="PRJ-024"&&parsed.length===0?initialSprints:parsed);}catch{setSprints(projectCode==="PRJ-024"?initialSprints:[]);}},[projectCode]);
   React.useEffect(()=>{try{localStorage.setItem(`nexus.project.${projectCode}.sprints`,JSON.stringify(sprints));}catch(error){console.error("Unable to save sprints",error);}},[projectCode,sprints]);
   const [selectedSprint,setSelectedSprint]=useState(null);
   const [filter,setFilter]=useState("All");
@@ -820,7 +820,7 @@ export default function App() {
   const [teamMembers,setTeamMembers]=useState([]);
   const [changeRequests,setChangeRequests]=useState([]);
   const [projectDocs,setProjectDocs]=useState([]);
-  const openProject=(p)=>{setSelectedProject(p);const seeded=p.code==="PRJ-024";const read=(key,fallback)=>{try{const raw=localStorage.getItem(`nexus.project.${p.code}.${key}`);return raw===null?fallback:JSON.parse(raw);}catch{return fallback;}};setScope(read("scope",seeded?initialScope:[]));setPhaseList(read("phases",seeded?initialPlanPhases:[]));setDeliverables(read("deliverables",seeded?initialDeliverables:[]));setPlanMilestones(read("milestones",seeded?initialPlanMilestones:[]));setWorkItems(read("work",seeded?initialWorkItems:[]));setTeamMembers(read("team",seeded?initialTeamMembers:[]));setChangeRequests(read("changes",seeded?initialChangeRequests:[]));setProjectDocs(read("docs",seeded?initialProjectDocs:[]));setActive("overview");setScreen("workspace");};
+  const openProject=(p)=>{setSelectedProject(p);const seeded=p.code==="PRJ-024";const read=(key,fallback)=>{try{const raw=localStorage.getItem(`nexus.project.${p.code}.${key}`);if(raw===null)return fallback;const parsed=JSON.parse(raw);return seeded&&Array.isArray(parsed)&&parsed.length===0&&fallback.length?fallback:parsed;}catch{return fallback;}};setScope(read("scope",seeded?initialScope:[]));setPhaseList(read("phases",seeded?initialPlanPhases:[]));setDeliverables(read("deliverables",seeded?initialDeliverables:[]));setPlanMilestones(read("milestones",seeded?initialPlanMilestones:[]));setWorkItems(read("work",seeded?initialWorkItems:[]));setTeamMembers(read("team",seeded?initialTeamMembers:[]));setChangeRequests(read("changes",seeded?initialChangeRequests:[]));setProjectDocs(read("docs",seeded?initialProjectDocs:[]));setActive("overview");setScreen("workspace");};
   const createProject=(data)=>{
     const n=Math.max(24,...projects.map(p=>Number(p.code.split("-")[1])||0))+1;
     const p={...data,name:data.name,code:`PRJ-${n}`,owner:data.owner,status:"Not Started",health:"Not assessed",progress:0,priority:data.priority,updated:Date.now(),start:data.start||"Not set",end:data.end||"Not set"};
