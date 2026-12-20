@@ -643,7 +643,7 @@ function ProjectDirectory({projects,onDetails,onCreate}) {
 }
 
 function ProjectDetails({project,onBack,onOpenWorkspace}) {
- const read=key=>{try{const v=JSON.parse(localStorage.getItem(`nexus.project.${project.code}.${key}`)||"[]");return Array.isArray(v)?v:[];}catch{return [];}};
+ const read=key=>{try{const raw=localStorage.getItem(`nexus.project.${project.code}.${key}`);if(raw!==null){const v=JSON.parse(raw);return Array.isArray(v)?v:[];}if(project.code==="PRJ-024"){return ({scope:initialScope,phases:initialPlanPhases,deliverables:initialDeliverables,milestones:initialPlanMilestones})[key]||[];}return [];}catch{return [];}};
  const scope=read("scope"),phases=read("phases"),deliverables=read("deliverables"),milestones=read("milestones"),work=read("work"),team=read("team"),docs=read("docs"),changes=read("changes");
  const trackable=work.filter(x=>x.type!=="Epic"),done=trackable.filter(x=>x.status==="Done").length;
  const calculated=trackable.length?Math.round(done/trackable.length*100):null;
