@@ -853,8 +853,14 @@ export default function App() {
       // Every newly created project starts with its own empty workspace.
       // The populated demonstration records belong only to PRJ-024.
       localStorage.setItem("nexus.projects.v1",JSON.stringify(nextProjects));
-      for(const key of ["scope","phases","deliverables","milestones","work","team","changes","docs","sprints"]){
-        localStorage.setItem(`nexus.project.${p.code}.${key}`,JSON.stringify([]));
+      const enteredScope=[
+        ...(Array.isArray(data.inScope)?data.inScope:[]).map((name,index)=>({id:Date.now()+index,name,type:"In scope",phase:"Unassigned"})),
+        ...(Array.isArray(data.outScope)?data.outScope:[]).map((name,index)=>({id:Date.now()+1000+index,name,type:"Out of scope",phase:"Unassigned"}))
+      ];
+      const emptyWorkspace={phases:[],deliverables:[],milestones:[],work:[],team:[],changes:[],docs:[],sprints:[]};
+      localStorage.setItem(`nexus.project.${p.code}.scope`,JSON.stringify(enteredScope));
+      for(const [key,value] of Object.entries(emptyWorkspace)){
+        localStorage.setItem(`nexus.project.${p.code}.${key}`,JSON.stringify(value));
       }
     }catch(error){window.alert("The project could not be saved in this browser. Storage may be full or unavailable. Please try again.");return;}
     setProjects(nextProjects);openProject(p);
