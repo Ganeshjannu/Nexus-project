@@ -256,7 +256,11 @@ const initialWorkItems = [
   {id:"NEX-111",title:"Prepare UAT scenarios and test data",type:"Task",status:"To do",priority:"High",assignee:"James Wilson",sprint:"Sprint 3",points:3,parent:"—",blocked:false,phaseId:4,phase:"Testing",deliverableId:4,deliverable:"UAT Sign-off",plannedStart:"2027-05-16",plannedEnd:"2027-05-23",actualStart:"",actualEnd:"",dependsOn:["NEX-110"]},
   {id:"NEX-112",title:"Resolve API performance issue in request history",type:"Task",status:"To do",priority:"High",assignee:"Lana Steiner",sprint:"Sprint 3",points:2,parent:"NEX-101",blocked:true,blockerReason:"Response time exceeds the agreed threshold for accounts with large request histories.",blockerOwner:"Lana Steiner",phaseId:3,phase:"Development",deliverableId:3,deliverable:"Customer Self-Service Portal",plannedStart:"2027-04-25",plannedEnd:"2027-05-08",actualStart:"",actualEnd:"",dependsOn:["NEX-110"]},
 ];
-const initialSprints = [];
+const initialSprints = [
+  {id:1,name:"Sprint 1",goal:"Deliver customer access foundation",start:"2027-02-01",end:"2027-02-14",status:"Completed",capacity:21},
+  {id:2,name:"Sprint 2",goal:"Build core profile and service request capabilities",start:"2027-03-15",end:"2027-03-28",status:"Active",capacity:24},
+  {id:3,name:"Sprint 3",goal:"Complete service integration and prepare UAT",start:"2027-04-19",end:"2027-05-02",status:"Planned",capacity:18}
+];
 function WorkWorkspace({ projectCode, items, setItems, phaseList = [], deliverables = [], planMilestones = [], docs = [], setDocs = () => {}, workflowByType = {}, people = [] }) {
   const [view,setView]=useState("Backlog");
   const statusesFor=kind=>workflowByType[kind]?.length?workflowByType[kind]:["To do","In progress","Done"];
@@ -830,7 +834,7 @@ export default function App() {
         const raw=localStorage.getItem(`nexus.project.${p.code}.${key}`);
         if(raw===null)return fallback;
         const parsed=JSON.parse(raw);
-        return Array.isArray(parsed)?parsed:fallback;
+        return seeded&&Array.isArray(parsed)&&parsed.length===0&&fallback.length?fallback:(Array.isArray(parsed)?parsed:fallback);
       }catch{return fallback;}
     };
     setScope(read("scope",seeded?initialScope:[]));
