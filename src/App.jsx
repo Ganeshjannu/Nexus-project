@@ -1,4 +1,7 @@
 import React, { useState } from "react";
+import AuthScreen from "./components/AuthScreen.jsx";
+import { supabase, supabaseConfigured } from "./lib/supabase.js";
+import { createProjectRecord, emptyProjectWorkspace, loadWorkspaceAndProjects, saveProjectWorkspace, updateProjectRecord } from "./lib/nexusRepository.js";
 import {
   LayoutDashboard, CalendarRange, KanbanSquare, Users, ShieldCheck, Files,
   ChartNoAxesCombined, Settings, Search, Bell, Plus, ChevronDown, ChevronRight,
@@ -261,12 +264,10 @@ const initialSprints = [
   {id:2,name:"Sprint 2",goal:"Build core profile and service request capabilities",start:"2027-03-15",end:"2027-03-28",status:"Active",capacity:24},
   {id:3,name:"Sprint 3",goal:"Complete service integration and prepare UAT",start:"2027-04-19",end:"2027-05-02",status:"Planned",capacity:18}
 ];
-function WorkWorkspace({ projectCode, items, setItems, phaseList = [], deliverables = [], planMilestones = [], docs = [], setDocs = () => {}, workflowByType = {}, people = [] }) {
+function WorkWorkspace({ projectCode, items, setItems, phaseList = [], deliverables = [], planMilestones = [], docs = [], setDocs = () => {}, workflowByType = {}, people = [], sprints = [], setSprints = () => {} }) {
   const [view,setView]=useState("Backlog");
   const statusesFor=kind=>workflowByType[kind]?.length?workflowByType[kind]:["To do","In progress","Done"];
-  const [sprints,setSprints]=useState(()=>{try{const saved=localStorage.getItem(`nexus.project.${projectCode}.sprints`);const parsed=saved?JSON.parse(saved):[];return projectCode==="PRJ-024"&&parsed.length===0?initialSprints:parsed;}catch{return projectCode==="PRJ-024"?initialSprints:[];}});
-  React.useEffect(()=>{try{const saved=localStorage.getItem(`nexus.project.${projectCode}.sprints`);const parsed=saved?JSON.parse(saved):[];setSprints(projectCode==="PRJ-024"&&parsed.length===0?initialSprints:parsed);}catch{setSprints(projectCode==="PRJ-024"?initialSprints:[]);}},[projectCode]);
-  React.useEffect(()=>{try{localStorage.setItem(`nexus.project.${projectCode}.sprints`,JSON.stringify(sprints));}catch(error){console.error("Unable to save sprints",error);}},[projectCode,sprints]);
+
   const [selectedSprint,setSelectedSprint]=useState(null);
   const [filter,setFilter]=useState("All");
   const [phaseFilter,setPhaseFilter]=useState("All");
@@ -588,10 +589,8 @@ function PlaceholderTab({ tab }) {
 
 function HomeDashboard({projects,onOpen,onDirectory,onCreate}) {
   const readProjectData=(project,key)=>{
-    try {
-      const value=JSON.parse(localStorage.getItem(`nexus.project.${project.code}.${key}`)||"[]");
-      return Array.isArray(value)?value:[];
-    } catch { return []; }
+    const value=project.project_data?.workspace?.[key];
+    return Array.isArray(value)?value:[];
   };
   const visibleProjects=projects.filter(p=>!p.archived);
   const activeProjects=visibleProjects.filter(p=>["Active","In Progress"].includes(p.status));
@@ -679,7 +678,7 @@ function ProjectDirectory({projects,onDetails,onCreate}) {
 }
 
 function ProjectDetails({project,onBack,onOpenWorkspace}) {
- const read=key=>{try{const raw=localStorage.getItem(`nexus.project.${project.code}.${key}`);if(raw!==null){const v=JSON.parse(raw);return Array.isArray(v)?v:[];}if(project.code==="PRJ-024"){return ({scope:initialScope,phases:initialPlanPhases,deliverables:initialDeliverables,milestones:initialPlanMilestones})[key]||[];}return [];}catch{return [];}};
+ const read=key=>{const value=project.project_data?.workspace?.[key];return Array.isArray(value)?value:[];};
  const scope=read("scope"),phases=read("phases"),deliverables=read("deliverables"),milestones=read("milestones"),work=read("work"),team=read("team"),docs=read("docs"),changes=read("changes");
  const trackable=work.filter(x=>x.type!=="Epic"),done=trackable.filter(x=>x.status==="Done").length;
  const calculated=trackable.length?Math.round(done/trackable.length*100):null;
@@ -804,17 +803,16 @@ function CreateProject({onCancel,onCreate}) {
 
 
 export default function App() {
+  const [session, setSession] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [dataLoading, setDataLoading] = useState(false);
+  const [appError, setAppError] = useState("");
+  const [saveState, setSaveState] = useState("saved");
+  const [workspace, setWorkspace] = useState(null);
+  const [projects, setProjects] = useState([]);
   const [screen,setScreen]=useState("home");
   const [active,setActive]=useState("overview");
   const [menuOpen,setMenuOpen]=useState(false);
-  const [projects,setProjects]=useState(()=>{
-    try{
-      const saved=localStorage.getItem("nexus.projects.v1");
-      if(saved){const parsed=JSON.parse(saved);if(Array.isArray(parsed))return parsed.length?parsed:[defaultProject];}
-    }catch(error){console.warn("Unable to load saved Nexus projects",error);}
-    return [defaultProject];
-  });
-  React.useEffect(()=>{try{localStorage.setItem("nexus.projects.v1",JSON.stringify(projects));}catch(error){console.error("Unable to save Nexus projects",error);}},[projects]);
   const [selectedProject,setSelectedProject]=useState(null);
   const [workspaceLoaded,setWorkspaceLoaded]=useState(false);
   const [scope,setScope]=useState([]);
@@ -825,55 +823,150 @@ export default function App() {
   const [teamMembers,setTeamMembers]=useState([]);
   const [changeRequests,setChangeRequests]=useState([]);
   const [projectDocs,setProjectDocs]=useState([]);
-  const openProject=(p)=>{
+  const [sprints,setSprints]=useState([]);
+  const loadRequests = React.useRef(new Map());
+
+  React.useEffect(() => {
+    if (!supabaseConfigured || !supabase) {
+      setAuthReady(true);
+      return;
+    }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      setAuthReady(true);
+    });
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) setAppError(error.message);
+      setSession(data?.session || null);
+      setAuthReady(true);
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+
+  React.useEffect(() => {
+    let activeRequest = true;
+    const user = session?.user;
+    if (!user) {
+      setWorkspace(null);
+      setProjects([]);
+      setSelectedProject(null);
+      setWorkspaceLoaded(false);
+      setDataLoading(false);
+      loadRequests.current.clear();
+      return () => { activeRequest = false; };
+    }
+
+    setDataLoading(true);
+    setAppError("");
+    let request = loadRequests.current.get(user.id);
+    if (!request) {
+      request = loadWorkspaceAndProjects(user);
+      loadRequests.current.set(user.id, request);
+    }
+    request.then(({ workspace: loadedWorkspace, projects: loadedProjects }) => {
+      if (!activeRequest) return;
+      setWorkspace(loadedWorkspace);
+      setProjects(loadedProjects);
+    }).catch(error => {
+      loadRequests.current.delete(user.id);
+      if (activeRequest) setAppError(error.message || "Unable to load your Nexus workspace.");
+    }).finally(() => {
+      if (activeRequest) setDataLoading(false);
+    });
+
+    return () => { activeRequest = false; };
+  }, [session?.user?.id]);
+
+  const user = session?.user || null;
+  const displayName = user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Nexus user";
+  const userInitials = displayName.split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0]).join("").toUpperCase() || "NU";
+
+  const openProject=(project)=>{
+    const saved = project.project_data?.workspace || emptyProjectWorkspace();
     setWorkspaceLoaded(false);
-    setSelectedProject(p);
-    const seeded=p.code==="PRJ-024";
-    const read=(key,fallback)=>{
-      try{
-        const raw=localStorage.getItem(`nexus.project.${p.code}.${key}`);
-        if(raw===null)return fallback;
-        const parsed=JSON.parse(raw);
-        return seeded&&Array.isArray(parsed)&&parsed.length===0&&fallback.length?fallback:(Array.isArray(parsed)?parsed:fallback);
-      }catch{return fallback;}
-    };
-    setScope(read("scope",seeded?initialScope:[]));
-    setPhaseList(read("phases",seeded?initialPlanPhases:[]));
-    setDeliverables(read("deliverables",seeded?initialDeliverables:[]));
-    setPlanMilestones(read("milestones",seeded?initialPlanMilestones:[]));
-    setWorkItems(read("work",seeded?initialWorkItems:[]));
-    setTeamMembers(read("team",seeded?initialTeamMembers:[]));
-    setChangeRequests(read("changes",seeded?initialChangeRequests:[]));
-    setProjectDocs(read("docs",seeded?initialProjectDocs:[]));
+    setSelectedProject(project);
+    setScope(Array.isArray(saved.scope)?saved.scope:[]);
+    setPhaseList(Array.isArray(saved.phases)?saved.phases:[]);
+    setDeliverables(Array.isArray(saved.deliverables)?saved.deliverables:[]);
+    setPlanMilestones(Array.isArray(saved.milestones)?saved.milestones:[]);
+    setWorkItems(Array.isArray(saved.work)?saved.work:[]);
+    setTeamMembers(Array.isArray(saved.team)?saved.team:[]);
+    setChangeRequests(Array.isArray(saved.changes)?saved.changes:[]);
+    setProjectDocs(Array.isArray(saved.docs)?saved.docs:[]);
+    setSprints(Array.isArray(saved.sprints)?saved.sprints:[]);
     setWorkspaceLoaded(true);
     setActive("overview");
+    setMenuOpen(false);
     setScreen("workspace");
+    setSaveState("saved");
   };
-  const createProject=(data)=>{
-    const n=Math.max(24,...projects.map(p=>Number(p.code.split("-")[1])||0))+1;
-    const p={...data,name:data.name,code:`PRJ-${n}`,owner:data.owner,status:"Not Started",health:"Not assessed",progress:0,priority:data.priority,updated:Date.now(),start:data.start||"Not set",end:data.end||"Not set"};
-    const nextProjects=[p,...projects];
-    try{
-      // Every newly created project starts with its own empty workspace.
-      // The populated demonstration records belong only to PRJ-024.
-      localStorage.setItem("nexus.projects.v1",JSON.stringify(nextProjects));
-      const enteredScope=[
-        ...(Array.isArray(data.inScope)?data.inScope:[]).map((name,index)=>({id:Date.now()+index,name,type:"In scope",phase:"Unassigned"})),
-        ...(Array.isArray(data.outScope)?data.outScope:[]).map((name,index)=>({id:Date.now()+1000+index,name,type:"Out of scope",phase:"Unassigned"}))
-      ];
-      const emptyWorkspace={phases:[],deliverables:[],milestones:[],work:[],team:[],changes:[],docs:[],sprints:[]};
-      localStorage.setItem(`nexus.project.${p.code}.scope`,JSON.stringify(enteredScope));
-      for(const [key,value] of Object.entries(emptyWorkspace)){
-        localStorage.setItem(`nexus.project.${p.code}.${key}`,JSON.stringify(value));
+
+  const createProject=async(formData)=>{
+    if (!user || !workspace) {
+      setAppError("Your workspace is still loading. Please try again.");
+      return;
+    }
+    setAppError("");
+    try {
+      const project = await createProjectRecord(user, workspace, formData);
+      setProjects(current=>[project,...current]);
+      openProject(project);
+    } catch (error) {
+      setAppError(error.message || "The project could not be created.");
+    }
+  };
+
+  React.useEffect(()=>{
+    if(!workspaceLoaded || !selectedProject?.id) return;
+    const projectId = selectedProject.id;
+    const workspaceData = {
+      scope, phases:phaseList, deliverables, milestones:planMilestones,
+      work:workItems, team:teamMembers, changes:changeRequests, docs:projectDocs, sprints,
+    };
+    const timer = window.setTimeout(async()=>{
+      setSaveState("saving");
+      try {
+        const updated = await saveProjectWorkspace(selectedProject, workspaceData);
+        setSelectedProject(current=>current?.id===projectId?{...current,project_data:updated.project_data,updated:updated.updated}:current);
+        setProjects(current=>current.map(item=>item.id===projectId?{...item,project_data:updated.project_data,updated:updated.updated}:item));
+        setSaveState("saved");
+      } catch (error) {
+        console.error("Unable to persist project workspace", error);
+        setSaveState("error");
+        setAppError("Some project changes could not be saved. Check your connection and try again.");
       }
-    }catch(error){window.alert("The project could not be saved in this browser. Storage may be full or unavailable. Please try again.");return;}
-    setProjects(nextProjects);openProject(p);
+    }, 550);
+    return ()=>window.clearTimeout(timer);
+  },[workspaceLoaded,selectedProject?.id,scope,phaseList,deliverables,planMilestones,workItems,teamMembers,changeRequests,projectDocs,sprints]);
+
+  const persistProjectUpdates=async(updates)=>{
+    if(!selectedProject) return;
+    setAppError("");
+    setSaveState("saving");
+    try {
+      const updated=await updateProjectRecord(selectedProject,updates);
+      setSelectedProject(updated);
+      setProjects(current=>current.map(item=>item.id===updated.id?updated:item));
+      setSaveState("saved");
+    } catch(error) {
+      setSaveState("error");
+      setAppError(error.message || "Project details could not be saved.");
+    }
   };
-  React.useEffect(()=>{if(!workspaceLoaded||!selectedProject?.code)return;const entries={scope,phases:phaseList,deliverables,milestones:planMilestones,work:workItems,team:teamMembers,changes:changeRequests,docs:projectDocs};for(const [key,value] of Object.entries(entries)){try{localStorage.setItem(`nexus.project.${selectedProject.code}.${key}`,JSON.stringify(value));}catch(error){console.error("Unable to persist project "+key,error);}}},[workspaceLoaded,selectedProject?.code,scope,phaseList,deliverables,planMilestones,workItems,teamMembers,changeRequests,projectDocs]);
+
+  if (!authReady) return <div className="loading-screen">Loading Nexus…</div>;
+  if (!supabaseConfigured || !session) return <AuthScreen configured={supabaseConfigured}/>;
+  if (dataLoading || !workspace) return <div className="loading-screen">Loading your workspace…</div>;
+
   const current=tabs.find(t=>t.id===active)||tabs[0];
-  if(screen==="home") return <><header className="topbar"><div className="brand"><div className="brand-mark">N</div><span>Nexus</span><span className="brand-divider">/</span><span className="brand-product">Workspace</span></div><div className="topbar-right"><button className="search-trigger"><Search size={16}/><span>Search anything</span></button><Avatar initials="OR"/></div></header><div className="app-body"><aside className="sidebar"><div className="workspace-switch"><div className="workspace-logo">AC</div><div><strong>Acme Corporation</strong><span>Workspace</span></div></div><div className="side-label">WORKSPACE</div><button className="side-link active" onClick={()=>setScreen("home")}><Home size={17}/> Home</button><button className="side-link" onClick={()=>setScreen("directory")}><FolderKanban size={17}/> Projects</button><div className="sidebar-bottom"><div className="user-mini"><Avatar initials="OR"/><div><strong>Olivia Rhye</strong><span>Project Manager</span></div></div></div></aside><main className="main-area"><HomeDashboard projects={projects} onOpen={openProject} onDirectory={()=>setScreen("directory")} onCreate={()=>setScreen("create")}/></main></div></>;
-  if(screen==="project-detail") return <><header className="topbar"><div className="brand"><div className="brand-mark">N</div><span>Nexus</span><span className="brand-divider">/</span><span className="brand-product">Workspace</span></div><div className="topbar-right"><Avatar initials="OR"/></div></header><div className="app-body"><aside className="sidebar"><div className="workspace-switch"><div className="workspace-logo">AC</div><div><strong>Acme Corporation</strong><span>Workspace</span></div></div><div className="side-label">WORKSPACE</div><button className="side-link" onClick={()=>setScreen("home")}><Home size={17}/> Home</button><button className="side-link active" onClick={()=>setScreen("directory")}><FolderKanban size={17}/> Projects</button></aside><main className="main-area"><ProjectDetails project={selectedProject} onBack={()=>setScreen("directory")} onOpenWorkspace={()=>openProject(selectedProject)}/></main></div></>;
-  if(screen==="directory") return <><header className="topbar"><div className="brand"><div className="brand-mark">N</div><span>Nexus</span><span className="brand-divider">/</span><span className="brand-product">Workspace</span></div><div className="topbar-right"><button className="search-trigger"><Search size={16}/><span>Search anything</span></button><Avatar initials="OR"/></div></header><div className="app-body"><aside className="sidebar"><div className="workspace-switch"><div className="workspace-logo">AC</div><div><strong>Acme Corporation</strong><span>Workspace</span></div></div><div className="side-label">WORKSPACE</div><button className="side-link" onClick={()=>setScreen("home")}><Home size={17}/> Home</button><button className="side-link active" onClick={()=>setScreen("directory")}><FolderKanban size={17}/> Projects</button><div className="sidebar-bottom"><div className="user-mini"><Avatar initials="OR"/><div><strong>Olivia Rhye</strong><span>Project Manager</span></div></div></div></aside><main className="main-area"><ProjectDirectory projects={projects} onDetails={p=>{setSelectedProject(p);setScreen("project-detail");}} onCreate={()=>setScreen("create")}/></main></div></>;
-  if(screen==="create") return <><header className="topbar"><div className="brand"><div className="brand-mark">N</div><span>Nexus</span><span className="brand-divider">/</span><span className="brand-product">Workspace</span></div><div className="topbar-right"><Avatar initials="OR"/></div></header><div className="app-body"><aside className="sidebar"><div className="workspace-switch"><div className="workspace-logo">AC</div><div><strong>Acme Corporation</strong><span>Workspace</span></div></div><div className="side-label">WORKSPACE</div><button className="side-link" onClick={()=>setScreen("home")}><Home size={17}/> Home</button><button className="side-link active" onClick={()=>setScreen("directory")}><FolderKanban size={17}/> Projects</button></aside><main className="main-area"><CreateProject onCancel={()=>setScreen("directory")} onCreate={createProject}/></main></div></>;
-  return <div className="app-shell"><header className="topbar"><div className="brand"><div className="brand-mark">N</div><span>Nexus</span><span className="brand-divider">/</span><span className="brand-product">Workspace</span></div><div className="topbar-right"><button className="search-trigger"><Search size={16}/><span>Search anything</span><kbd>⌘ K</kbd></button><button className="top-icon" aria-label="Notifications"><Bell size={18}/><i/></button><Avatar initials="OR"/></div></header><div className="app-body"><aside className="sidebar"><div className="workspace-switch"><div className="workspace-logo">AC</div><div><strong>Acme Corporation</strong><span>Workspace</span></div><ChevronDown size={15}/></div><div className="side-label">WORKSPACE</div><button className="side-link" onClick={()=>setScreen("home")}><Home size={17}/> Home</button><button className="side-link active" onClick={()=>setScreen("directory")}><FolderKanban size={17}/> Projects</button><div className="side-label side-label-spaced">PROJECT</div><button className="side-link active"><LayoutDashboard size={17}/> {selectedProject.name}</button><div className="sidebar-bottom"><button className="side-link" onClick={()=>setScreen("directory")}><ChevronRight size={16}/> Back to projects</button><div className="user-mini"><Avatar initials="OR"/><div><strong>Olivia Rhye</strong><span>Project Manager</span></div></div></div></aside><main className="main-area"><div className="breadcrumb"><button onClick={()=>setScreen("directory")}>Projects</button><ChevronRight size={14}/><strong>{selectedProject.name}</strong></div><div className="project-heading"><div className="project-title-wrap"><div className="project-avatar">{selectedProject.name.slice(0,2).toUpperCase()}</div><div><div className="project-name-line"><h1>{selectedProject.name}</h1><button className="icon-button"><MoreHorizontal size={19}/></button></div><div className="project-subline"><span>{selectedProject.code}</span><span className="sep">·</span><span className="owner-line"><Avatar initials="OR"/> {selectedProject.owner}</span><span className="sep">·</span><Badge tone="green">{selectedProject.status}</Badge><Badge tone="blue">{selectedProject.health}</Badge></div></div></div><div className="project-actions"><button className="button secondary" onClick={()=>setScreen("directory")}>All projects</button><button className="button primary" onClick={()=>setMenuOpen(!menuOpen)}><Plus size={16}/> Create new <ChevronDown size={14}/></button>{menuOpen&&<div className="create-menu"><button onClick={()=>{setActive("plan");setMenuOpen(false);}}>Open project plan</button><button onClick={()=>{setActive("work");setMenuOpen(false);}}>New work item</button><button onClick={()=>{setActive("controls");setMenuOpen(false);}}>Change request</button></div>}</div></div><div className="project-meta-strip">{selectedProject.progress>0&&<div className="meta-progress"><span>Project progress</span><Progress value={selectedProject.progress}/><strong>{selectedProject.progress}%</strong></div>}<div className="meta-item"><CalendarDays size={15}/><span>{selectedProject.start} – {selectedProject.end}</span></div><div className="meta-item"><Clock3 size={15}/><span>Project workspace</span></div></div><nav className="project-tabs" aria-label="Project sections">{tabs.map(t=><button key={t.id} className={`project-tab ${active===t.id?"selected":""}`} onClick={()=>setActive(t.id)}><t.icon size={16}/>{t.label}</button>)}</nav><div className="page-content">{active==="overview"?<><Overview project={selectedProject} scope={scope} phaseList={phaseList} deliverables={deliverables} planMilestones={planMilestones} workItems={workItems} onNavigate={setActive}/><ClosureWorkspace project={selectedProject} deliverables={deliverables} items={workItems} docs={projectDocs} onSave={updates=>{const next={...selectedProject,...updates};setSelectedProject(next);setProjects(old=>old.map(p=>p.code===selectedProject.code?next:p));}}/></>:active==="plan"?<PlanWorkspace scope={scope} setScope={setScope} phaseList={phaseList} setPhaseList={setPhaseList} deliverables={deliverables} setDeliverables={setDeliverables} planMilestones={planMilestones} setPlanMilestones={setPlanMilestones}/>:active==="work"?<WorkWorkspace key={selectedProject.code} projectCode={selectedProject.code} items={workItems} setItems={setWorkItems} phaseList={phaseList} deliverables={deliverables} planMilestones={planMilestones} docs={projectDocs} setDocs={setProjectDocs} workflowByType={selectedProject.workflowByType||{}} people={teamMembers}/> :active==="team"?<TeamWorkspace people={teamMembers} setPeople={setTeamMembers}/>:active==="controls"?<ControlsWorkspace rows={changeRequests} setRows={setChangeRequests}/>:active==="docs"?<DocsWorkspace docs={projectDocs} setDocs={setProjectDocs} project={selectedProject} scope={scope} phaseList={phaseList} deliverables={deliverables} milestones={planMilestones} items={workItems} people={teamMembers}/>:active==="reports"?<ReportsWorkspace scope={scope} phaseList={phaseList} deliverables={deliverables} milestones={planMilestones} items={workItems} people={teamMembers}/>:active==="settings"?<SettingsWorkspace key={selectedProject.code} project={selectedProject} onSave={updates=>{setProjects(current=>current.map(p=>p.code===selectedProject.code?{...p,...updates,updated:Date.now()}:p));setSelectedProject(current=>({...current,...updates,updated:Date.now()}));}}/>:<PlaceholderTab tab={current}/>}</div></main></div></div>;
+  const signOutButton=<button className="text-button" onClick={()=>supabase.auth.signOut()}>Sign out</button>;
+  const header=<header className="topbar"><div className="brand"><div className="brand-mark">N</div><span>Nexus</span><span className="brand-divider">/</span><span className="brand-product">Workspace</span></div><div className="topbar-right"><button className="search-trigger"><Search size={16}/><span>Search anything</span></button>{signOutButton}<Avatar initials={userInitials}/></div></header>;
+  const sidebar=<aside className="sidebar"><div className="workspace-switch"><div className="workspace-logo">{workspace.name.slice(0,2).toUpperCase()}</div><div><strong>{workspace.name}</strong><span>Workspace</span></div></div><div className="side-label">WORKSPACE</div><button className={`side-link ${screen==="home"?"active":""}`} onClick={()=>setScreen("home")}><Home size={17}/> Home</button><button className={`side-link ${screen==="directory"?"active":""}`} onClick={()=>setScreen("directory")}><FolderKanban size={17}/> Projects</button><div className="sidebar-bottom"><div className="user-mini"><Avatar initials={userInitials}/><div><strong>{displayName}</strong><span>{user.email}</span></div></div></div></aside>;
+
+  if(screen==="home") return <>{header}<div className="app-body">{sidebar}<main className="main-area"><HomeDashboard projects={projects} onOpen={openProject} onDirectory={()=>setScreen("directory")} onCreate={()=>setScreen("create")}/></main></div></>;
+  if(screen==="project-detail") return <>{header}<div className="app-body">{sidebar}<main className="main-area"><ProjectDetails project={selectedProject} onBack={()=>setScreen("directory")} onOpenWorkspace={()=>openProject(selectedProject)}/></main></div></>;
+  if(screen==="directory") return <>{header}<div className="app-body">{sidebar}<main className="main-area"><ProjectDirectory projects={projects} onDetails={project=>{setSelectedProject(project);setScreen("project-detail");}} onCreate={()=>setScreen("create")}/></main></div></>;
+  if(screen==="create") return <>{header}<div className="app-body">{sidebar}<main className="main-area">{appError&&<div className="form-error">{appError}</div>}<CreateProject onCancel={()=>{setAppError("");setScreen("directory");}} onCreate={createProject}/></main></div></>;
+
+  return <div className="app-shell">{header}<div className="app-body">{sidebar}<main className="main-area"><div className="breadcrumb"><button onClick={()=>setScreen("directory")}>Projects</button><ChevronRight size={14}/><strong>{selectedProject.name}</strong></div><div className="project-heading"><div className="project-title-wrap"><div className="project-avatar">{selectedProject.name.slice(0,2).toUpperCase()}</div><div><div className="project-name-line"><h1>{selectedProject.name}</h1><button className="icon-button"><MoreHorizontal size={19}/></button></div><div className="project-subline"><span>{selectedProject.code}</span><span className="sep">·</span><span className="owner-line"><Avatar initials={userInitials}/> {selectedProject.owner||displayName}</span><span className="sep">·</span><Badge tone={selectedProject.status==="Active"?"green":"gray"}>{selectedProject.status}</Badge><Badge tone="blue">{selectedProject.health}</Badge></div></div></div><div className="project-actions"><button className="button secondary" onClick={()=>setScreen("directory")}>All projects</button><button className="button primary" onClick={()=>setMenuOpen(!menuOpen)}><Plus size={16}/> Create new <ChevronDown size={14}/></button>{menuOpen&&<div className="create-menu"><button onClick={()=>{setActive("plan");setMenuOpen(false);}}>Open project plan</button><button onClick={()=>{setActive("work");setMenuOpen(false);}}>New work item</button><button onClick={()=>{setActive("controls");setMenuOpen(false);}}>Change request</button></div>}</div></div><div className="project-meta-strip">{selectedProject.progress>0&&<div className="meta-progress"><span>Project progress</span><Progress value={selectedProject.progress}/><strong>{selectedProject.progress}%</strong></div>}<div className="meta-item"><CalendarDays size={15}/><span>{selectedProject.start} – {selectedProject.end}</span></div><div className="meta-item"><Clock3 size={15}/><span>{saveState==="saving"?"Saving changes…":saveState==="error"?"Save failed":"All changes saved"}</span></div></div><nav className="project-tabs" aria-label="Project sections">{tabs.map(tab=><button key={tab.id} className={`project-tab ${active===tab.id?"selected":""}`} onClick={()=>setActive(tab.id)}><tab.icon size={16}/>{tab.label}</button>)}</nav>{appError&&<div className="form-error">{appError}</div>}<div className="page-content">{active==="overview"?<><Overview project={selectedProject} scope={scope} phaseList={phaseList} deliverables={deliverables} planMilestones={planMilestones} workItems={workItems} onNavigate={setActive}/><ClosureWorkspace project={selectedProject} deliverables={deliverables} items={workItems} docs={projectDocs} onSave={persistProjectUpdates}/></>:active==="plan"?<PlanWorkspace scope={scope} setScope={setScope} phaseList={phaseList} setPhaseList={setPhaseList} deliverables={deliverables} setDeliverables={setDeliverables} planMilestones={planMilestones} setPlanMilestones={setPlanMilestones}/>:active==="work"?<WorkWorkspace key={selectedProject.id} projectCode={selectedProject.code} items={workItems} setItems={setWorkItems} phaseList={phaseList} deliverables={deliverables} planMilestones={planMilestones} docs={projectDocs} setDocs={setProjectDocs} workflowByType={selectedProject.project_data?.workflowByType||{}} people={teamMembers} sprints={sprints} setSprints={setSprints}/>:active==="team"?<TeamWorkspace people={teamMembers} setPeople={setTeamMembers}/>:active==="controls"?<ControlsWorkspace rows={changeRequests} setRows={setChangeRequests}/>:active==="docs"?<DocsWorkspace docs={projectDocs} setDocs={setProjectDocs} project={selectedProject} scope={scope} phaseList={phaseList} deliverables={deliverables} milestones={planMilestones} items={workItems} people={teamMembers}/>:active==="reports"?<ReportsWorkspace scope={scope} phaseList={phaseList} deliverables={deliverables} milestones={planMilestones} items={workItems} people={teamMembers}/>:active==="settings"?<SettingsWorkspace key={selectedProject.id} project={selectedProject} onSave={persistProjectUpdates}/>:<PlaceholderTab tab={current}/>}</div></main></div></div>;
 }
