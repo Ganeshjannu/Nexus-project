@@ -145,11 +145,38 @@ const initialDeliverables = [
   { id: 5, name: "Production Release & Handover", phase: "Deployment", due: "2027-06-30", status: "Not started" },
 ];
 const initialPlanMilestones = [
-  { id: 1, name: "Requirements Approved", phase: "Discovery", date: "2027-01-31", visibility: "Internal", deliverable: "Requirements Specification" },
-  { id: 2, name: "UX Design Sign-off", phase: "UX Design", date: "2027-02-28", visibility: "Both", deliverable: "Approved UX Prototype" },
-  { id: 3, name: "Development Complete", phase: "Development", date: "2027-05-15", visibility: "Internal", deliverable: "Customer Self-Service Portal" },
-  { id: 4, name: "Client UAT Approval", phase: "Testing", date: "2027-06-20", visibility: "External", deliverable: "UAT Sign-off" },
-  { id: 5, name: "Production Launch", phase: "Deployment", date: "2027-06-30", visibility: "Both", deliverable: "Production Release & Handover" },
+  { id: 1, name: "Requirements Approved", phase: "Discovery", phaseId: 1, date: "2027-01-31", visibility: "Internal", deliverable: "Requirements Specification", deliverableId: 1, status: "Completed" },
+  { id: 2, name: "UX Design Sign-off", phase: "UX Design", phaseId: 2, date: "2027-02-28", visibility: "Both", deliverable: "Approved UX Prototype", deliverableId: 2, status: "Completed" },
+  { id: 3, name: "Development Complete", phase: "Development", phaseId: 3, date: "2027-05-15", visibility: "Internal", deliverable: "Customer Self-Service Portal", deliverableId: 3, status: "In progress" },
+  { id: 4, name: "Client UAT Approval", phase: "Testing", phaseId: 4, date: "2027-06-20", visibility: "External", deliverable: "UAT Sign-off", deliverableId: 4, status: "Not started" },
+  { id: 5, name: "Production Launch", phase: "Deployment", phaseId: 5, date: "2027-06-30", visibility: "Both", deliverable: "Production Release & Handover", deliverableId: 5, status: "Not started" },
+];
+
+const initialTeamMembers = [
+  {id:1,name:"Olivia Rhye",role:"Project Manager",allocation:70,weeklyCapacity:40,rate:65,currency:"USD"},
+  {id:2,name:"Phoenix Baker",role:"UX/UI Designer",allocation:80,weeklyCapacity:40,rate:52,currency:"USD"},
+  {id:3,name:"Lana Steiner",role:"Backend Engineer",allocation:100,weeklyCapacity:40,rate:58,currency:"USD"},
+  {id:4,name:"Demi Wilkinson",role:"Frontend Engineer",allocation:90,weeklyCapacity:40,rate:55,currency:"USD"},
+  {id:5,name:"Michael Chen",role:"Integration Engineer",allocation:75,weeklyCapacity:40,rate:62,currency:"USD"},
+  {id:6,name:"James Wilson",role:"QA Lead",allocation:60,weeklyCapacity:40,rate:48,currency:"USD"},
+  {id:7,name:"Sarah Johnson",role:"Business Owner",allocation:20,weeklyCapacity:40,rate:85,currency:"USD"},
+];
+const initialChangeRequests = [
+  {id:"CR-024-001",title:"Add multi-factor authentication for customer accounts",requester:"Sarah Johnson",impact:"Scope",reason:"Security review recommends an additional authentication factor before production release.",status:"Approved",createdAt:"2027-03-18T09:00:00.000Z"},
+  {id:"CR-024-002",title:"Add downloadable service request statements",requester:"Customer Operations",impact:"Scope",reason:"Operations requested downloadable service history for customer support and audit purposes.",status:"Under review",createdAt:"2027-04-08T10:30:00.000Z"},
+  {id:"CR-024-003",title:"Move UAT start date by one week",requester:"James Wilson",impact:"Schedule",reason:"The integration test environment requires an additional validation cycle.",status:"Submitted",createdAt:"2027-04-12T13:15:00.000Z"},
+];
+const initialProjectDocs = [
+  {id:"DOC-001",name:"Project Charter and Business Case",category:"Project documents",version:1,createdAt:"2027-01-05T09:00:00.000Z",summary:"Approved project purpose, sponsorship and expected outcomes."},
+  {id:"DOC-002",name:"Statement of Work — Customer Portal",category:"Project documents",version:1,createdAt:"2027-01-07T09:00:00.000Z",summary:"Delivery scope, responsibilities, assumptions and acceptance approach."},
+  {id:"DOC-003",name:"Business Requirements Specification",category:"Requirements",version:2,createdAt:"2027-01-28T09:00:00.000Z",summary:"Functional and non-functional requirements with acceptance criteria."},
+  {id:"DOC-004",name:"Customer Journey and UX Prototype Notes",category:"Design",version:1,createdAt:"2027-02-25T09:00:00.000Z",summary:"Approved registration, profile and service request journeys."},
+  {id:"DOC-005",name:"Solution Architecture Overview",category:"Technical Plan",version:1,createdAt:"2027-03-03T09:00:00.000Z",summary:"Application architecture, API boundaries, identity and integration patterns.",status:"Reviewed"},
+  {id:"DOC-006",name:"API and Integration Decision Log",category:"Technical Plan",version:1,createdAt:"2027-03-12T09:00:00.000Z",summary:"Integration contracts, authentication approach and key technical decisions.",status:"Approved"},
+  {id:"DOC-007",name:"Sprint Retrospective and Delivery Notes",category:"Knowledge Space",version:1,createdAt:"2027-04-14T09:00:00.000Z",summary:"Team learnings, follow-up actions and delivery decisions."},
+  {id:"DOC-008",name:"System and Integration Test Strategy",category:"Delivery",version:1,createdAt:"2027-04-16T09:00:00.000Z",summary:"Test coverage, environments, entry and exit criteria for UAT."},
+  {id:"DOC-009",name:"Release Readiness Checklist",category:"Delivery",version:1,createdAt:"2027-04-18T09:00:00.000Z",summary:"Operational readiness, security, support and deployment checks."},
+  {id:"DOC-010",name:"Project Handover Outline",category:"Handover",version:1,generated:true,createdAt:"2027-04-19T09:00:00.000Z",summary:"Draft handover outline compiled from project records; review before formal acceptance."},
 ];
 
 function PlanWorkspace({ scope, setScope, phaseList, setPhaseList, deliverables, setDeliverables, planMilestones, setPlanMilestones }) {
@@ -216,13 +243,18 @@ function PlanWorkspace({ scope, setScope, phaseList, setPhaseList, deliverables,
 
 
 const initialWorkItems = [
-  {id:"NEX-101",title:"Customer account experience",type:"Epic",status:"In progress",priority:"High",assignee:"Olivia Rhye",sprint:"Sprint 2",points:13,parent:"—",blocked:false},
-  {id:"NEX-102",title:"Build sign-up and login screens",type:"Story",status:"Done",priority:"High",assignee:"Phoenix Baker",sprint:"Sprint 1",points:5,parent:"NEX-101",blocked:false},
-  {id:"NEX-103",title:"Implement email verification",type:"Task",status:"In progress",priority:"Medium",assignee:"Lana Steiner",sprint:"Sprint 2",points:3,parent:"NEX-102",blocked:false},
-  {id:"NEX-104",title:"Add password reset flow",type:"Story",status:"To do",priority:"Medium",assignee:"Demi Wilkinson",sprint:"Sprint 2",points:5,parent:"NEX-101",blocked:false},
-  {id:"NEX-105",title:"Product catalogue API",type:"Story",status:"In progress",priority:"High",assignee:"Lana Steiner",sprint:"Sprint 2",points:8,parent:"—",blocked:true},
-  {id:"NEX-106",title:"Create product listing components",type:"Task",status:"To do",priority:"Low",assignee:"Phoenix Baker",sprint:"Backlog",points:3,parent:"NEX-105",blocked:false},
-  {id:"NEX-107",title:"Checkout validation rules",type:"Task",status:"To do",priority:"Medium",assignee:"Unassigned",sprint:"Backlog",points:2,parent:"—",blocked:false},
+  {id:"NEX-101",title:"Customer account and access experience",type:"Epic",status:"In progress",priority:"High",assignee:"Olivia Rhye",sprint:"Sprint 2",points:21,parent:"—",blocked:false,phaseId:3,phase:"Development",deliverableId:3,deliverable:"Customer Self-Service Portal"},
+  {id:"NEX-102",title:"Create registration and sign-in journeys",type:"Story",status:"Done",priority:"High",assignee:"Phoenix Baker",sprint:"Sprint 1",points:5,parent:"NEX-101",blocked:false,phaseId:2,phase:"UX Design",deliverableId:2,deliverable:"Approved UX Prototype",plannedStart:"2027-02-03",plannedEnd:"2027-02-14",actualStart:"2027-02-03",actualEnd:"2027-02-13",dependsOn:[]},
+  {id:"NEX-103",title:"Implement secure customer authentication",type:"Task",status:"Done",priority:"High",assignee:"Lana Steiner",sprint:"Sprint 1",points:5,parent:"NEX-101",blocked:false,phaseId:3,phase:"Development",deliverableId:3,deliverable:"Customer Self-Service Portal",plannedStart:"2027-03-01",plannedEnd:"2027-03-12",actualStart:"2027-03-01",actualEnd:"2027-03-11",dependsOn:["NEX-102"]},
+  {id:"NEX-104",title:"Build email verification and password recovery",type:"Story",status:"Done",priority:"Medium",assignee:"Demi Wilkinson",sprint:"Sprint 1",points:5,parent:"NEX-101",blocked:false,phaseId:3,phase:"Development",deliverableId:3,deliverable:"Customer Self-Service Portal",plannedStart:"2027-03-13",plannedEnd:"2027-03-24",actualStart:"2027-03-13",actualEnd:"2027-03-23",dependsOn:["NEX-103"]},
+  {id:"NEX-105",title:"Develop service request submission API",type:"Story",status:"In progress",priority:"High",assignee:"Lana Steiner",sprint:"Sprint 2",points:8,parent:"—",blocked:false,phaseId:3,phase:"Development",deliverableId:3,deliverable:"Customer Self-Service Portal",plannedStart:"2027-03-25",plannedEnd:"2027-04-18",actualStart:"2027-03-25",actualEnd:"",dependsOn:["NEX-103"]},
+  {id:"NEX-106",title:"Build customer profile management screens",type:"Task",status:"Done",priority:"Medium",assignee:"Phoenix Baker",sprint:"Sprint 1",points:3,parent:"NEX-101",blocked:false,phaseId:3,phase:"Development",deliverableId:3,deliverable:"Customer Self-Service Portal",plannedStart:"2027-03-10",plannedEnd:"2027-03-21",actualStart:"2027-03-10",actualEnd:"2027-03-20",dependsOn:["NEX-102"]},
+  {id:"NEX-107",title:"Implement service request status tracking",type:"Story",status:"Done",priority:"High",assignee:"Demi Wilkinson",sprint:"Sprint 2",points:5,parent:"—",blocked:false,phaseId:3,phase:"Development",deliverableId:3,deliverable:"Customer Self-Service Portal",plannedStart:"2027-04-01",plannedEnd:"2027-04-16",actualStart:"2027-04-01",actualEnd:"2027-04-15",dependsOn:["NEX-105"]},
+  {id:"NEX-108",title:"Create notification preferences and email alerts",type:"Task",status:"Done",priority:"Medium",assignee:"Lana Steiner",sprint:"Sprint 2",points:3,parent:"NEX-101",blocked:false,phaseId:3,phase:"Development",deliverableId:3,deliverable:"Customer Self-Service Portal",plannedStart:"2027-04-04",plannedEnd:"2027-04-17",actualStart:"2027-04-04",actualEnd:"2027-04-16",dependsOn:["NEX-105"]},
+  {id:"NEX-109",title:"Complete accessibility and responsive UI fixes",type:"Task",status:"Done",priority:"Medium",assignee:"Phoenix Baker",sprint:"Sprint 2",points:3,parent:"NEX-101",blocked:false,phaseId:3,phase:"Development",deliverableId:3,deliverable:"Customer Self-Service Portal",plannedStart:"2027-04-10",plannedEnd:"2027-04-22",actualStart:"2027-04-10",actualEnd:"2027-04-21",dependsOn:["NEX-106"]},
+  {id:"NEX-110",title:"Integrate customer profile and request services",type:"Task",status:"In progress",priority:"High",assignee:"Michael Chen",sprint:"Sprint 3",points:5,parent:"NEX-101",blocked:false,phaseId:3,phase:"Development",deliverableId:3,deliverable:"Customer Self-Service Portal",plannedStart:"2027-04-18",plannedEnd:"2027-05-05",actualStart:"2027-04-18",actualEnd:"",dependsOn:["NEX-105","NEX-107"]},
+  {id:"NEX-111",title:"Prepare UAT scenarios and test data",type:"Task",status:"To do",priority:"High",assignee:"James Wilson",sprint:"Sprint 3",points:3,parent:"—",blocked:false,phaseId:4,phase:"Testing",deliverableId:4,deliverable:"UAT Sign-off",plannedStart:"2027-05-16",plannedEnd:"2027-05-23",actualStart:"",actualEnd:"",dependsOn:["NEX-110"]},
+  {id:"NEX-112",title:"Resolve API performance issue in request history",type:"Task",status:"To do",priority:"High",assignee:"Lana Steiner",sprint:"Sprint 3",points:2,parent:"NEX-101",blocked:true,blockerReason:"Response time exceeds the agreed threshold for accounts with large request histories.",blockerOwner:"Lana Steiner",phaseId:3,phase:"Development",deliverableId:3,deliverable:"Customer Self-Service Portal",plannedStart:"2027-04-25",plannedEnd:"2027-05-08",actualStart:"",actualEnd:"",dependsOn:["NEX-110"]},
 ];
 const initialSprints = [];
 function WorkWorkspace({ projectCode, items, setItems, phaseList = [], deliverables = [], planMilestones = [], docs = [], setDocs = () => {}, workflowByType = {}, people = [] }) {
@@ -788,7 +820,7 @@ export default function App() {
   const [teamMembers,setTeamMembers]=useState([]);
   const [changeRequests,setChangeRequests]=useState([]);
   const [projectDocs,setProjectDocs]=useState([]);
-  const openProject=(p)=>{setSelectedProject(p);const seeded=p.code==="PRJ-024";const read=(key,fallback)=>{try{const raw=localStorage.getItem(`nexus.project.${p.code}.${key}`);return raw===null?fallback:JSON.parse(raw);}catch{return fallback;}};setScope(read("scope",seeded?initialScope:[]));setPhaseList(read("phases",seeded?initialPlanPhases:[]));setDeliverables(read("deliverables",seeded?initialDeliverables:[]));setPlanMilestones(read("milestones",seeded?initialPlanMilestones:[]));setWorkItems(read("work",seeded?initialWorkItems:[]));setTeamMembers(read("team",[]));setChangeRequests(read("changes",[]));setProjectDocs(read("docs",[]));setActive("overview");setScreen("workspace");};
+  const openProject=(p)=>{setSelectedProject(p);const seeded=p.code==="PRJ-024";const read=(key,fallback)=>{try{const raw=localStorage.getItem(`nexus.project.${p.code}.${key}`);return raw===null?fallback:JSON.parse(raw);}catch{return fallback;}};setScope(read("scope",seeded?initialScope:[]));setPhaseList(read("phases",seeded?initialPlanPhases:[]));setDeliverables(read("deliverables",seeded?initialDeliverables:[]));setPlanMilestones(read("milestones",seeded?initialPlanMilestones:[]));setWorkItems(read("work",seeded?initialWorkItems:[]));setTeamMembers(read("team",seeded?initialTeamMembers:[]));setChangeRequests(read("changes",seeded?initialChangeRequests:[]));setProjectDocs(read("docs",seeded?initialProjectDocs:[]));setActive("overview");setScreen("workspace");};
   const createProject=(data)=>{
     const n=Math.max(24,...projects.map(p=>Number(p.code.split("-")[1])||0))+1;
     const p={...data,name:data.name,code:`PRJ-${n}`,owner:data.owner,status:"Not Started",health:"Not assessed",progress:0,priority:data.priority,updated:Date.now(),start:data.start||"Not set",end:data.end||"Not set"};
