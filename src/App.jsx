@@ -710,7 +710,8 @@ function CreateProject({onCancel,onCreate}) {
  const [purpose,setPurpose]=useState({businessNeed:"",objectives:[],outcomes:[],inScope:[],outScope:[],stakeholders:[],justification:""});
  const [error,setError]=useState("");
  const [documentName,setDocumentName]=useState("");
- const [extracting,setExtracting]=useState(false);\n const [saving,setSaving]=useState(false);
+ const [extracting,setExtracting]=useState(false);
+ const [saving,setSaving]=useState(false);
  const [extractionNote,setExtractionNote]=useState("");
  const templates=[{name:"Blank project",desc:"Start with a clean project and configure the plan yourself.",config:"No predefined phases or work items"},{name:"Software development",desc:"A flexible starting point for a software delivery project.",config:"Suggested setup only; no records are pre-created"},{name:"Product launch",desc:"Coordinate launch activities across product and business teams.",config:"Suggested setup only; no records are pre-created"},{name:"Marketing campaign",desc:"Plan campaign work, approvals and delivery.",config:"Suggested setup only; no records are pre-created"}];
  const update=(key,value)=>setDetails(d=>({...d,[key]:value}));
