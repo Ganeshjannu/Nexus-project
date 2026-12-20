@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import AuthScreen from "./components/AuthScreen.jsx";
 import { supabase, supabaseConfigured } from "./lib/supabase.js";
-import { createProjectRecord, emptyProjectWorkspace, loadWorkspaceAndProjects, mapProjectRow, saveProjectWorkspace, updateProjectRecord } from "./lib/nexusRepository.js";
+import { createProjectRecord, emptyProjectWorkspace, loadWorkspaceAndProjects, saveProjectWorkspace, updateProjectRecord } from "./lib/nexusRepository.js";
 import {
   LayoutDashboard, CalendarRange, KanbanSquare, Users, ShieldCheck, Files,
   ChartNoAxesCombined, Settings, Search, Bell, Plus, ChevronDown, ChevronRight,
