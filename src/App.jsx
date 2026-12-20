@@ -19,7 +19,13 @@ const tabs = [
 
 const defaultProject = {
   name: "Customer Self-Service Portal", code: "PRJ-024", owner: "Sarah Johnson",
-  status: "Active", health: "On track", progress: 64,
+  client: "Acme Corporation", type: "Software Development",
+  description: "A secure self-service portal that enables customers to manage profiles, submit service requests and track resolutions.",
+  businessNeed: "Customers need a single digital channel to access services and follow the status of their requests.",
+  objectives: ["Enable secure customer registration and authentication", "Reduce manual service requests", "Provide transparent request tracking"],
+  outcomes: ["Improved customer experience", "Reduced support handling time", "Centralized service request visibility"],
+  stakeholders: ["Customer Operations", "IT Delivery", "Compliance", "External customers"],
+  priority: "High", status: "Active", health: "On track", progress: 64,
   start: "04 Jan 2027", end: "30 Jun 2027",
 };
 const milestones = [
@@ -85,6 +91,19 @@ function Overview({ project, scope, phaseList, deliverables, planMilestones, wor
       {totalTasks > 0 && <div className="metric-card"><div className="metric-head">Completed tasks</div><div className="metric-value">{completedTasks}</div><div className="metric-foot">Of {totalTasks} trackable work items</div></div>}
       {totalTasks > 0 && <div className="metric-card"><div className="metric-head">In progress</div><div className="metric-value">{inProgressTasks}</div><div className="metric-foot">Currently being worked on</div></div>}
       {totalTasks > 0 && <div className="metric-card"><div className="metric-head">Pending tasks</div><div className="metric-value">{pendingTasks}</div><div className="metric-foot">Not yet completed</div></div>}
+    </div>
+    <div className="content-grid overview-delivery-grid">
+      <section className="panel"><SectionTitle title={isCompleted?"Final delivery snapshot":"Delivery snapshot"} subtitle="Calculated from the records currently saved in this project."/>
+        <div className="overview-compact-list">
+          <div><span>Phases</span><strong>{phaseList.length}</strong></div>
+          <div><span>Deliverables accepted</span><strong>{deliverables.filter(x=>x.status==="Accepted").length} / {deliverables.length}</strong></div>
+          <div><span>Milestones completed</span><strong>{completedMilestones.length} / {planMilestones.length}</strong></div>
+          <div><span>Trackable work items</span><strong>{completedTasks} / {totalTasks}</strong></div>
+        </div>
+      </section>
+      <section className="panel"><SectionTitle title={isCompleted?"Completed milestones":"Upcoming milestones"} subtitle="Milestone dates and status from Plan." action={<button className="text-button" onClick={()=>onNavigate("plan")}>View plan <ArrowUpRight size={14}/></button>}/>
+        <div className="overview-compact-list">{(isCompleted?completedMilestones:upcomingMilestones).slice(0,5).length?(isCompleted?completedMilestones:upcomingMilestones).slice(0,5).map(m=><div key={m.id}><span>{m.name}</span><small>{m.date||"Date not set"}</small></div>):<p className="description">{isCompleted?"No completed milestones have been recorded.":"No upcoming milestones have been recorded."}</p>}</div>
+      </section>
     </div>
     {!isActive && !isOnHold && !isCompleted && <section className="panel overview-next-step">
       <div className="placeholder-icon"><Target size={22}/></div><div><h2>{planned ? "Your project plan is taking shape" : "Ready to start planning?"}</h2><p>{planned ? "Planning details are visible below. Add more structure when you are ready; planning activity does not count as execution progress." : "This project has been created but execution has not started. Add scope, phases, deliverables or milestones when you are ready."}</p><button className="button primary" onClick={()=>onNavigate("plan")}>Open project plan <ArrowUpRight size={14}/></button></div>
@@ -755,7 +774,7 @@ export default function App() {
   const [projects,setProjects]=useState(()=>{
     try{
       const saved=localStorage.getItem("nexus.projects.v1");
-      if(saved){const parsed=JSON.parse(saved);if(Array.isArray(parsed))return parsed;}
+      if(saved){const parsed=JSON.parse(saved);if(Array.isArray(parsed))return parsed.length?parsed:[defaultProject];}
     }catch(error){console.warn("Unable to load saved Nexus projects",error);}
     return [];
   });
