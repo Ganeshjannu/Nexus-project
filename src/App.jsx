@@ -550,7 +550,7 @@ function ReportsWorkspace({scope=[],phaseList=[],deliverables=[],milestones=[],i
 function SettingsWorkspace({project,onSave}){
  const [tab,setTab]=useState("General"),[notice,setNotice]=useState("");
  const [projectName,setProjectName]=useState(project.name||""),[description,setDescription]=useState(project.description||"");
- const [workflowByType,setWorkflowByType]=useState(project.workflowByType||{Epic:[],Story:[],Task:[]});
+ const [workflowByType,setWorkflowByType]=useState(project.workflowByType||{Epic:["To do","In progress","Done"],Story:["To do","In progress","In review","Done"],Task:["To do","In progress","In review","Done"]});
  const [published,setPublished]=useState(project.workflowPublishedByType||{Epic:false,Story:false,Task:false});
  const [enabled,setEnabled]=useState(project.workflowActiveByType||{Epic:false,Story:false,Task:false});
  const [checks,setChecks]=useState(project.notificationPreferences||[true,true,true,false]);
