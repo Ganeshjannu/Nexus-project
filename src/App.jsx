@@ -886,8 +886,28 @@ function WorkspaceApp({user}){
 }
 
 export default function App(){
- const [session,setSession]=useState(null),[authReady,setAuthReady]=useState(false);
- React.useEffect(()=>{let alive=true;supabase.auth.getSession().then(({data,error})=>{if(!alive)return;if(error)console.error(error);setSession(data?.session||null);setAuthReady(true);});const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,next)=>{setSession(next);setAuthReady(true);});return()=>{alive=false;subscription.unsubscribe();};},[]);
- if(!authReady)return <div className="auth-loading"><div className="loading-spinner"/><strong>Loading Nexus…</strong></div>;
- return session?<WorkspaceApp key={session.user.id} user={session.user}/>:<AuthScreen/>;
+ const [session,setSession]=useState(null),[authReady,setAuthReady]=useState(false),[authError,setAuthError]=useState("");
+ React.useEffect(()=>{let alive=true;let subscription;
+  const init=async()=>{
+   try{
+    const {data,error}=await supabase.auth.getSession();
+    if(error)throw error;
+    let activeSession=data?.session||null;
+    if(!activeSession){
+     const {data:anonymous,error:anonymousError}=await supabase.auth.signInAnonymously({options:{data:{display_name:"Nexus Demo User"}}});
+     if(anonymousError)throw anonymousError;
+     activeSession=anonymous.session;
+    }
+    if(alive)setSession(activeSession);
+   }catch(error){if(alive)setAuthError(error.message||"Unable to start a demo workspace.");}
+   finally{if(alive)setAuthReady(true);}
+  };
+  init();
+  const listener=supabase.auth.onAuthStateChange((_event,next)=>{if(alive&&next)setSession(next);});
+  subscription=listener.data.subscription;
+  return()=>{alive=false;subscription?.unsubscribe();};
+ },[]);
+ if(!authReady)return <div className="auth-loading"><div className="loading-spinner"/><strong>Opening Nexus demo…</strong></div>;
+ if(authError)return <div className="auth-page"><div className="auth-card"><div className="auth-brand"><div className="brand-mark">N</div><span>Nexus</span></div><h1>Demo access unavailable</h1><p className="auth-subtitle">{authError}</p><p className="auth-subtitle">Enable Anonymous Sign-Ins in Supabase Authentication → Providers, then refresh this page.</p><button className="button primary auth-submit" onClick={()=>window.location.reload()}>Try again</button></div></div>;
+ return session?<WorkspaceApp key={session.user.id} user={session.user}/>:null;
 }
